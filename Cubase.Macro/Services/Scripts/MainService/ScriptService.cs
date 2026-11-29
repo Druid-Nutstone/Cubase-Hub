@@ -1,9 +1,10 @@
 ﻿using Cubase.Macro.Common.Models;
 using Cubase.Macro.Services.Midi;
+using Cubase.Macro.Services.Scripts.Functions;
 using Cubase.Macro.Services.Window;
 using System.IO;
 
-namespace Cubase.Macro.Services.Lex
+namespace Cubase.Macro.Services.Scripts.MainService
 {
     public class ScriptService : IScriptService
     {
@@ -12,6 +13,8 @@ namespace Cubase.Macro.Services.Lex
 
         private readonly IScriptFunctionService functionService;
 
+        private readonly IScriptLoader scriptLoader;
+
         private IMidiService midiService;
 
         private IWindowService windowService;
@@ -19,11 +22,13 @@ namespace Cubase.Macro.Services.Lex
         public ScriptService(IMacroIntepreter macroIntepreter,
                              IMidiService midiService,
                              IWindowService windowService,
+                             IScriptLoader scriptLoader,
                              IScriptFunctionService functionService)
         {
             this.intepreter = macroIntepreter;
             this.functionService = functionService;
             this.midiService = midiService;
+            this.scriptLoader = scriptLoader;
             this.windowService = windowService;
             if (!Directory.Exists(CubaseMacroConstants.ScriptFolder))
             {
@@ -45,29 +50,28 @@ namespace Cubase.Macro.Services.Lex
             return this.functionService.GetScriptCommandsInfo();
         }
 
-        public void RunScript(string text, Action<string> onError, Action<string> onProgress)
+        public bool RunScript(string text, Action<string> onError, Action<string> onProgress)
         {
             onProgress("Checking Envrionment ..");
             if (!this.PreFlightChecks(onError))
             {
-                MessageBox.Show("Could not initialise script environment. Is Cubase running?");
-                return;
+                return false;
             }
-            var lexParser = new LexParser();
-            onProgress("Converting Script text to tokens");
-            var tokens = lexParser.Parse(text);
-            var macroParser = new MacroParser(tokens);
-            try
+            var statements = this.scriptLoader.LoadScriptFromText(text, onError, onProgress);
+            if (statements != null)
             {
-                onProgress("Parsing Text and Running Script");
-                var statements = macroParser.Parse();
-                this.intepreter.ProcessStatements(statements, onError, onProgress);
+                try
+                {
+                    this.intepreter.ProcessStatements(statements, onError, onProgress);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    onError.Invoke($"Error parsing script: {ex.Message}");
+                    return false;
+                }
             }
-            catch (Exception ex)
-            {
-                onError.Invoke($"Error parsing script: {ex.Message}");
-                return;
-            }
+            return false;
         }
 
         private bool PreFlightChecks(Action<string> onError)
@@ -133,54 +137,34 @@ namespace Cubase.Macro.Services.Lex
             return isInitialised;
         }
 
-        public ScriptCollection GetScripts()
-        {
-            // get scripts
-            if (!Directory.Exists(CubaseMacroConstants.ScriptFolder))
-            {
-                return new ScriptCollection();
-            }
-            var scriptFiles = Directory.GetFiles(CubaseMacroConstants.ScriptFolder, $"*{CubaseMacroConstants.NutstoneCubaseScript}");
-            var scriptCollection = new ScriptCollection();
-            foreach (var scriptFile in scriptFiles)
-            {
-                var content = File.ReadAllText(scriptFile);
-                var scriptParser = new MacroParser(new LexParser().Parse(content));
-                var scriptInfo = scriptParser.ParseScriptMetaData();
-                scriptCollection.Add(new ScriptInfo()
-                {
-                    Name = scriptInfo.Name,
-                    Description = scriptInfo.Description,
-                    ScriptPath = scriptFile
-                });
-            }
-            return scriptCollection;
-        }
 
         public bool RunScriptFromFileName(string fileName, Action<string> onError, Action<string> onProgress)
         {
-            if (!File.Exists(fileName))
+            var statements = this.scriptLoader.LoadScriptFromFile(fileName, onError, onProgress);
+
+            if (statements != null)
             {
-                onError($"Script file {fileName} does not exist");
-                return true;
+                try
+                {
+                    this.intepreter.ProcessStatements(statements, onError, onProgress);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    onError(ex.Message);
+                    return false;
+                }
             }
-            var scriptText = File.ReadAllText(fileName);
-            var lexParser = new LexParser();
-            onProgress("Converting Script text to tokens");
-            var tokens = lexParser.Parse(scriptText);
-            var macroParser = new MacroParser(tokens);
-            try
+            else
             {
-                onProgress("Parsing Text and Running Script");
-                var statements = macroParser.Parse();
-                this.intepreter.ProcessStatements(statements, onError, onProgress);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                onError.Invoke($"Error parsing script: {ex.Message}");
                 return false;
             }
+
+        }
+
+        public List<string> GetLog()
+        {
+            return this.intepreter.GetLogs();
         }
     }
 }

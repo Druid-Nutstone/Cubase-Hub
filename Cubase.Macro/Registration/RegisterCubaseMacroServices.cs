@@ -21,9 +21,11 @@ using Cubase.Macro.Services.ConditionalMacros;
 using Cubase.Macro.Services.ConditionalMacros.Transport;
 using Cubase.Macro.Services.Config;
 using Cubase.Macro.Services.Keyboard;
-using Cubase.Macro.Services.Lex;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.Plugins;
+using Cubase.Macro.Services.Scripts.Functions;
+using Cubase.Macro.Services.Scripts.MainService;
+using Cubase.Macro.Services.Scripts.Parameters;
 using Cubase.Macro.Services.SysEx;
 using Cubase.Macro.Services.Window;
 using Cubase.Macro.Services.WindowsServices;
@@ -56,7 +58,9 @@ namespace Cubase.Macro.Registration
                         .AddTransient<EditScriptForm>()
                         .AddTransient<IScriptService, ScriptService>()
                         .AddTransient<IScriptFunctionService, ScriptFunctionService>()
-                        .AddSingleton<IMacroIntepreter, MacroIntepreter>()
+                        .AddTransient<IScriptLoader, ScriptLoader>()
+                        .AddTransient<IMacroIntepreter, MacroIntepreter>()
+                        .AddSingleton<IScriptParameterService, ScriptParameterService>()
                         .AddTransient<CueForm>()
                         .AddTransient<LyricViewerForm>();
         }

@@ -1,4 +1,4 @@
-﻿namespace Cubase.Macro.Services.Lex
+﻿namespace Cubase.Macro.Services.Scripts
 {
 
     public abstract class Statement
@@ -37,6 +37,12 @@
     public class ExpressionStatement : Statement
     {
         public Expression Expression { get; set; }
+    }
+
+    public class WhileStatement : Statement
+    {
+        public Expression Condition { get; set; }
+        public List<Statement> BodyStatements { get; set; } = new();
     }
 
     // Literal: "Vocal", 123, true, null

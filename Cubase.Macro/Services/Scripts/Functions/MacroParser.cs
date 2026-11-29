@@ -1,7 +1,7 @@
 ﻿using Lex.Tokens;
 using System.Globalization;
 
-namespace Cubase.Macro.Services.Lex
+namespace Cubase.Macro.Services.Scripts.Functions
 {
     public class MacroParser
     {
@@ -151,6 +151,10 @@ namespace Cubase.Macro.Services.Lex
             if (Match("if"))
                 return ParseIfStatement();
 
+            // While loop
+            if (Match("while"))
+                return ParseWhileStatement();
+
             // Assignment
             if (Current is IdToken && Peek()?.Text == "=")
                 return ParseAssignment();
@@ -160,6 +164,27 @@ namespace Cubase.Macro.Services.Lex
             {
                 Expression = ParseExpression()
             };
+        }
+
+        // WHILE ... END WHILE (or END)
+        private WhileStatement ParseWhileStatement()
+        {
+            var statement = new WhileStatement
+            {
+                Condition = ParseExpression()
+            };
+
+            while (Current != null && !Is("end"))
+            {
+                statement.BodyStatements.Add(ParseStatement());
+            }
+
+            Expect("end");
+
+            // Support both "end while" and "end"
+            Match("while");
+
+            return statement;
         }
 
         private Statement ParseVariableDeclaration()

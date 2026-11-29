@@ -3,7 +3,7 @@ using Lex.Dsl;
 using Lex.Parser;
 using Lex.Tokens;
 
-namespace Cubase.Macro.Services.Lex
+namespace Cubase.Macro.Services.Scripts.Functions
 {
     public class LexParser
     {
@@ -19,7 +19,7 @@ namespace Cubase.Macro.Services.Lex
 
             using LexicalParser parser = LexicalParserFactory.CreateFrom("""
                 standard comments
-                keywords 'var', 'if', 'then', 'else', 'end', 'null', 'true', 'false', 'and', 'or', 'not'
+                keywords 'var', 'if', 'then', 'else', 'end', 'null', 'while', 'true', 'false', 'and', 'or', 'not'
                 identifiers
                 numbers
                 double quoted strings

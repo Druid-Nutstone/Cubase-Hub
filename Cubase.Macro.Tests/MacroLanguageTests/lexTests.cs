@@ -4,7 +4,7 @@
     public class lexTests : BaseMidiTest
     {
 
-        private static bool UseFakes = false;
+        private static bool UseFakes = true;
 
         public lexTests() : base(UseFakes)
         {
@@ -26,6 +26,49 @@
             {
                 Console.WriteLine(error);
             }, (p) => { });
+        }
+
+        [TestMethod]
+        public void Test_Parameters()
+        {
+            string script = """
+                var variable = "asdasdasd"
+                SetParameter("knobby", 200.06)
+                SetParameter(variable)
+                var textvar1 = GetParameter("knobby")
+                var textvar2 = GetParameter("variable")
+                """;
+            this.cLService.RunScript(script, (err) =>
+            {
+                Console.WriteLine(err);
+            }, (progress) => { });
+        }
+
+        [TestMethod]
+        public void Test_While()
+        {
+
+            this.StartMidiService();
+            string script = """
+                var location = GetTransportLocation()
+                var startPlay = SetTransport("Play", true)
+                if (startPlay == true) then 
+                   var newLocation = location
+                   while (newLocation == location) 
+                      Wait(10) // wait 10 milliseconds 
+                      newLocation = GetTransportLocation()
+                   end while
+                   var stopPlay = SetTransport("Stop", true)
+                end if     
+                """;
+            this.cLService.RunScript(script, (err) =>
+            {
+                Console.WriteLine(err);
+            }, (progress) => { });
+            this.cLService.GetLog().ForEach((x) =>
+            {
+                Console.WriteLine(x);
+            });
         }
 
         [TestMethod]

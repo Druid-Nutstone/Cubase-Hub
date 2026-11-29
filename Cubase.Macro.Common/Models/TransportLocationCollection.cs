@@ -12,6 +12,8 @@ namespace Cubase.Macro.Common.Models
 
         public TransportLocationCollection(TransportLocaton transportLocation)
         {
+            this.LocationString = transportLocation.LocationString;
+
             switch (transportLocation.LocationType)
             {
                 case TransportType.Seconds:
@@ -35,6 +37,9 @@ namespace Cubase.Macro.Common.Models
         public int BarBeatTime { get; set; }
 
         public string SampleTime { get; set; }
+
+        public string LocationString { get; set; }
+
 
         public static TransportLocationCollection Deserialise(string message)
         {

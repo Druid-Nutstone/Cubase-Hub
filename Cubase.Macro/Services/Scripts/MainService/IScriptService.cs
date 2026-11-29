@@ -1,11 +1,11 @@
 ﻿using Cubase.Macro.Common.Models;
 
-namespace Cubase.Macro.Services.Lex
+namespace Cubase.Macro.Services.Scripts.MainService
 {
     // cubase macro language (cl) services 
     public interface IScriptService
     {
-        void RunScript(string text, Action<string> onError, Action<string> onProgress);
+        bool RunScript(string text, Action<string> onError, Action<string> onProgress);
 
         bool RunScriptFromFileName(string fileName, Action<string> onError, Action<string> onProgress);
 
@@ -13,6 +13,6 @@ namespace Cubase.Macro.Services.Lex
 
         CubaseKeyCommandCollection GetMidiCommands();
 
-        ScriptCollection GetScripts();
+        List<string> GetLog();
     }
 }

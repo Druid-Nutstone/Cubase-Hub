@@ -1,0 +1,20 @@
+﻿using Cubase.Macro.Common.Models;
+
+namespace Cubase.Macro.Services.Scripts.Functions
+{
+    public interface IScriptFunctionService
+    {
+        IEnumerable<string> Functions { get; }
+
+        object ExecuteFunction(FunctionCallExpression functionCall, Action<string> onError, Action<string> onProgress, LexVariableCollection allVariables, LexVariable? variable = null);
+
+        CubaseScriptCommandCollection GetScriptCommandsInfo();
+        CubaseKeyCommandCollection GetMidiCommands();
+
+        void ClearLogs();
+
+        List<string> GetLog();
+
+
+    }
+}

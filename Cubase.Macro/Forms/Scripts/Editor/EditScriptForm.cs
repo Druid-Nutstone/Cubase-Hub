@@ -1,6 +1,6 @@
 ﻿using Cubase.Macro.Common.Models;
 using Cubase.Macro.Forms.Scripts.Editor;
-using Cubase.Macro.Services.Lex;
+using Cubase.Macro.Services.Scripts.Functions;
 using System.ComponentModel;
 using System.IO;
 

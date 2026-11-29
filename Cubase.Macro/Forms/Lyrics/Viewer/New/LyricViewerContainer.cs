@@ -1,5 +1,4 @@
 ﻿using Cubase.Macro.Common.Models.Lyrics;
-using Cubase.Macro.Forms.Lyrics.Editor.New;
 using System.Diagnostics;
 
 namespace Cubase.Macro.Forms.Lyrics.Viewer.New

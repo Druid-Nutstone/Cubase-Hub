@@ -1,8 +1,8 @@
 ﻿using Cubase.Macro.Registration;
 using Cubase.Macro.Services.Config;
-using Cubase.Macro.Services.Lex;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.Plugins;
+using Cubase.Macro.Services.Scripts.MainService;
 using Cubase.Macro.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

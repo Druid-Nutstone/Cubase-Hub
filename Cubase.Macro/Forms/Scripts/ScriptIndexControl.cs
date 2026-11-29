@@ -1,4 +1,4 @@
-﻿using Cubase.Macro.Services.Lex;
+﻿using Cubase.Macro.Services.Scripts.MainService;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cubase.Macro.Forms.Scripts

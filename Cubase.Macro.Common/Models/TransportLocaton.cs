@@ -5,6 +5,11 @@
         public string Location { get; set; }
 
         public TransportType LocationType { get; set; }
+
+        /// <summary>
+        /// the base location string 
+        /// </summary>
+        public string LocationString { get; set; }
     }
 
     public enum TransportType

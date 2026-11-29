@@ -1,6 +1,6 @@
 ﻿using Cubase.Macro.Common.Models.Lyrics;
 
-namespace Cubase.Macro.Forms.Lyrics.Editor.New
+namespace Cubase.Macro.Forms.Lyrics.Viewer.New
 {
     public class LyricRowCanvas : Control
     {

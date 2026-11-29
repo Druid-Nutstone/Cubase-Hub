@@ -4,10 +4,14 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 {
     public class EditorContextMenu : ContextMenuStrip
     {
-        public EditorContextMenu(ScriptEditor scriptEditor, CubaseScriptCommandCollection functions, CubaseKeyCommandCollection midiFunctions) : base()
+        public EditorContextMenu(ScriptEditor scriptEditor,
+                                 CubaseScriptCommandCollection functions,
+                                 CubaseKeyCommandCollection midiFunctions,
+                                 ScriptCollection scripts) : base()
         {
             this.Items.Add(new FunctionMenu(functions, scriptEditor));
             this.Items.Add(new MidiFunctionMenu(midiFunctions, scriptEditor));
+            this.Items.Add(new ScriptFunctionMenu(scripts, scriptEditor));
             this.Items.Add(new CopyMenu(scriptEditor));
             this.Items.Add(new PasteMenu(scriptEditor));
             this.Items.Add(new CutMenu(scriptEditor));
@@ -189,6 +193,93 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         {
             base.OnClick(e);
             this.Editor.InsertText(this.Command.Name);
+        }
+    }
+
+    public class ScriptFunctionMenu : ToolStripMenuItem
+    {
+        private ScriptCollection Scripts;
+
+        private ScriptEditor Editor;
+
+        public ScriptFunctionMenu(ScriptCollection scripts, ScriptEditor editor)
+        {
+            this.Scripts = scripts;
+            this.Editor = editor;
+            this.Text = "Scripts";
+            foreach (var script in scripts)
+            {
+                this.DropDown.Items.Add(new ScriptMenu(script, editor));
+            }
+        }
+    }
+
+    public class ScriptMenu : ToolStripMenuItem
+    {
+        private readonly ScriptInfo Script;
+        private readonly ScriptEditor Editor;
+        private readonly ToolTip toolTip;
+
+        public ScriptMenu(ScriptInfo script, ScriptEditor editor)
+        {
+            this.Script = script;
+            this.Editor = editor;
+            this.Text = script.Name;
+
+            this.toolTip = new ToolTip
+            {
+                InitialDelay = 200,
+                ReshowDelay = 100
+            };
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            this.Editor.InsertText(this.Script.Name);
+        }
+
+        protected override void OnMouseHover(EventArgs e)
+        {
+            base.OnMouseHover(e);
+
+            if (string.IsNullOrWhiteSpace(this.Script?.Description))
+            {
+                return;
+            }
+
+            var parent = this.GetCurrentParent();
+            if (parent == null)
+            {
+                return;
+            }
+
+            // Place just to the right of the menu item, aligned vertically with it
+            int x = this.Bounds.Right + 6;
+            int y = this.Bounds.Top;
+
+            this.toolTip.Show(this.Script.Description, parent, x, y);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+
+            var parent = this.GetCurrentParent();
+            if (parent != null)
+            {
+                this.toolTip.Hide(parent);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                this.toolTip.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
     }
 }

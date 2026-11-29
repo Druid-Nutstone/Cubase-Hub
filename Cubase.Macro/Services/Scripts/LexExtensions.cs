@@ -1,6 +1,6 @@
 ﻿using Cubase.Macro.Common.Models;
 
-namespace Cubase.Macro.Services.Lex
+namespace Cubase.Macro.Services.Scripts
 {
     public static class LexExtensions
     {

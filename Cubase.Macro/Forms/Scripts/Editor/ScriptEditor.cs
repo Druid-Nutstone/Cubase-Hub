@@ -1,5 +1,6 @@
 ﻿using Cubase.Macro.Common.Models;
-using Cubase.Macro.Services.Lex;
+using Cubase.Macro.Services.Scripts.Functions;
+using Cubase.Macro.Services.Scripts.MainService;
 using Microsoft.Extensions.DependencyInjection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -71,10 +72,11 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.serviceProvider = serviceProvider;
             this.OnError = onError;
             this.scriptService = this.serviceProvider?.GetService<IScriptService>();
+            var scriptLoader = this.serviceProvider?.GetService<IScriptLoader>();
             this.BorderStyle = BorderStyle.None;
             this.Font = new Font(this.Font.FontFamily, 12);
             LoadScriptCommands();
-            this.ContextMenuStrip = new EditorContextMenu(this, this.functions, this.midiFunctions);
+            this.ContextMenuStrip = new EditorContextMenu(this, this.functions, this.midiFunctions, scriptLoader.GetScripts());
             if (string.IsNullOrEmpty(text))
             {
                 this.InitialiseScript();

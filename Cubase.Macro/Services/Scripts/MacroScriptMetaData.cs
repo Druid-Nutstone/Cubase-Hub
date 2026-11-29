@@ -1,4 +1,4 @@
-﻿namespace Cubase.Macro.Services.Lex
+﻿namespace Cubase.Macro.Services.Scripts
 {
     public class MacroScriptMetaData
     {

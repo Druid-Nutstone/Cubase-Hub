@@ -1,14 +1,16 @@
 ﻿using Cubase.Macro.Common.Models;
 using Cubase.Macro.Models;
 using Cubase.Macro.Services.Midi;
+using Cubase.Macro.Services.Scripts.Parameters;
+using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics;
 using System.Reflection;
 
-namespace Cubase.Macro.Services.Lex
+namespace Cubase.Macro.Services.Scripts.Functions
 {
     public class ScriptFunctionService : IScriptFunctionService
     {
-        private Dictionary<string, Func<FunctionCallExpression, LexVariable?, bool>> functions;
+        private Dictionary<string, Func<FunctionCallExpression, LexVariable?, object>> functions;
 
         public IEnumerable<string> Functions => functions.Select(x => x.Key);
 
@@ -16,13 +18,26 @@ namespace Cubase.Macro.Services.Lex
 
         private Action<string>? OnProgress;
 
-        private IMidiService midiService;
+        private readonly IMidiService midiService;
+
+        private readonly IScriptLoader scriptLoader;
+
+        private readonly IServiceProvider serviceProvider;
+
+        private readonly IScriptParameterService scriptParameterService;
 
         private CubaseKeyCommandCollection midiCommands;
 
-        public ScriptFunctionService(IMidiService midiService)
+        private List<string> internalLog = new List<string>();
+
+        private LexVariableCollection AllVariables;
+
+        public ScriptFunctionService(IMidiService midiService,
+                                     IScriptLoader scriptLoader,
+                                     IScriptParameterService scriptParameterService,
+                                     IServiceProvider serviceProvider)
         {
-            this.functions = new Dictionary<string, Func<FunctionCallExpression, LexVariable?, bool>>()
+            this.functions = new Dictionary<string, Func<FunctionCallExpression, LexVariable?, object>>()
             {
                 {"RecordEnableByName",  this.RecordEnableByName},
                 {"RecordDisableByName",  this.RecordDisableByName},
@@ -34,10 +49,17 @@ namespace Cubase.Macro.Services.Lex
                 {"SelectDisableByName", this.SelectDisableByName },
                 {"SetSelected", this.SetSelected },
                 {"SetTransport", this.SetTransport },
-                {"ExecuteMidi", this.ExecuteMidi }
+                {"ExecuteMidi", this.ExecuteMidi },
+                {"CallScript", this.CallScript },
+                {"GetTransportLocation", this.GetTransportLocation },
+                {"Wait", this.Wait },
+                {"SetParameter", this.SetParameter },
+                {"GetParameter", this.GetParameter }
             };
-
+            this.serviceProvider = serviceProvider;
             this.midiService = midiService;
+            this.scriptLoader = scriptLoader;
+            this.scriptParameterService = scriptParameterService;
             this.InitialiseMidiCommands();
 
         }
@@ -64,8 +86,9 @@ namespace Cubase.Macro.Services.Lex
             return methodInfoCollection;
         }
 
-        public bool ExecuteFunction(FunctionCallExpression functionCall, Action<string> onError, Action<string> onProgress, LexVariable? variable = null)
+        public object ExecuteFunction(FunctionCallExpression functionCall, Action<string> onError, Action<string> onProgress, LexVariableCollection allVariables, LexVariable? variable = null)
         {
+            this.AllVariables = allVariables;
             this.OnError = onError;
             this.OnProgress = onProgress;
             var func = this.functions.FirstOrDefault(x => x.Key.Equals(functionCall.Name, StringComparison.OrdinalIgnoreCase));
@@ -79,62 +102,122 @@ namespace Cubase.Macro.Services.Lex
         }
 
         [CubaseScriptMethod("RecordEnableByName", "Enable Record on Specified Tracks", "var boolResult = RecordEnableByName(\"Track1\",\"Track2\")")]
-        private bool RecordEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        private object RecordEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
+            AddLog("Enable record", "RecordEnableByName");
             return EnableDisableTrackValueTypesByName(functionCall, 1, TrackUpdateValueType.Record, variable);
         }
 
         [CubaseScriptMethod("RecordDisableByName", "Disable Record on Specified Tracks", "var boolResult = RecordDisableByName(\"Track1\",\"Track2\")")]
 
-        private bool RecordDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        private object RecordDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
             return EnableDisableTrackValueTypesByName(functionCall, 0, TrackUpdateValueType.Record, variable);
         }
 
         [CubaseScriptMethod("MuteEnableByName", "Enable Mute on Specified Tracks", "var boolResult = MuteEnableByName(\"Track1\",\"Track2\")")]
-        private bool MuteEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        private object MuteEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
             return EnableDisableTrackValueTypesByName(functionCall, 1, TrackUpdateValueType.Mute, variable);
         }
 
         [CubaseScriptMethod("MuteDisableByName", "Disable Mute on Specified Tracks", "var boolResult = MuteDisableByName(\"Track1\",\"Track2\")")]
 
-        private bool MuteDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        private object MuteDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
             return EnableDisableTrackValueTypesByName(functionCall, 0, TrackUpdateValueType.Mute, variable);
         }
 
         [CubaseScriptMethod("SoloEnableByName", "Enable Mute on Specified Tracks", "var boolResult = SoloEnableByName(\"Track1\",\"Track2\")")]
 
-        private bool SoloEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        private object SoloEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
             return EnableDisableTrackValueTypesByName(functionCall, 1, TrackUpdateValueType.Solo, variable);
         }
 
         [CubaseScriptMethod("SoloDisableByName", "Disable Mute on Specified Tracks", "var boolResult = SoloDisableByName(\"Track1\",\"Track2\")")]
 
-        private bool SoloDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        private object SoloDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
             return EnableDisableTrackValueTypesByName(functionCall, 0, TrackUpdateValueType.Solo, variable);
         }
 
         [CubaseScriptMethod("SelectEnableByName", "Select a SINGLE track - Can Only Select one", "var boolResult = SelectEnableByName(\"Track1\")")]
 
-        private bool SelectEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        private object SelectEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
             return EnableDisableTrackValueTypesByName(functionCall, 1, TrackUpdateValueType.Selected, variable, false);
         }
 
         [CubaseScriptMethod("SelectDisableByName", "DeSelect one or more tracks", "var boolResult = SelectDisableByName(\"Track1\",\"Track2\") \\\\ OR use \"*\" to deselect all selected tracks")]
 
-        private bool SelectDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        private object SelectDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
             return EnableDisableTrackValueTypesByName(functionCall, 0, TrackUpdateValueType.Selected, variable, false);
         }
 
-        [CubaseScriptMethod("SetTransport", "Set a transport button (Play, Stop, PunchIn, PunchOut etc) to true (on) or false (off) ", "var boolResult = SetTransport(\"Play\",true)")]
-        private bool SetTransport(FunctionCallExpression functionCall, LexVariable? variable)
+        [CubaseScriptMethod("SetParameter", "Sets global parameters. either name/value pairs or existing script variables", "SetParameter(variable) or SetParameter(name, value)")]
+        private object SetParameter(FunctionCallExpression functionCall, LexVariable? variable)
         {
+            var currentName = string.Empty;
+            foreach (var funcArg in functionCall.Arguments)
+            {
+                if (funcArg is VariableExpression varExpr)
+                {
+                    var lexVariable = this.AllVariables.GetVariableByName(varExpr.Name);
+                    if (lexVariable == null)
+                    {
+                        OnError($"Cannot find variable {varExpr.Name}. Is it defined in the script?");
+                        return false;
+                    }
+                    this.scriptParameterService.AddParameter(lexVariable.Name, lexVariable.Value);
+                }
+                if (funcArg is LiteralExpression varLit)
+                {
+                    if (string.IsNullOrEmpty(currentName))
+                    {
+                        currentName = varLit.Value.ToString();
+                    }
+                    else
+                    {
+                        this.scriptParameterService.AddParameter(currentName, varLit.Value);
+                        currentName = string.Empty;
+                    }
+                }
+            }
+            return true;
+        }
+
+        [CubaseScriptMethod("GetParameter", "Gets a global parameter and assigns it to the var associated with the call", "var newvariable = GetParameter(\"variablename\")")]
+        private object GetParameter(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            var args = this.GetFunctionArgumentsAsString(functionCall);
+
+            if (args.Count > 1)
+            {
+                OnError.Invoke("Can only get one variable at a time!");
+                return false;
+            }
+
+            if (variable == null)
+            {
+                OnError.Invoke($"You must assign GetParameter to a vaiable (var xxx = GetParameter('nameofparameter')");
+                return false;
+            }
+
+            var varName = args.First();
+
+            var lexVariable = this.scriptParameterService.GetParameter(varName);
+
+            variable.Value = lexVariable.Value;
+            variable.ValueType = lexVariable.ValueType;
+            return true;
+        }
+
+        [CubaseScriptMethod("SetTransport", "Set a transport button (Play, Stop, PunchIn, PunchOut etc) to true (on) or false (off) ", "var boolResult = SetTransport(\"Play\",true)")]
+        private object SetTransport(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+
             var args = this.GetFunctionArgumentsAsString(functionCall);
             if (args.Count < 2)
             {
@@ -144,8 +227,11 @@ namespace Cubase.Macro.Services.Lex
             }
             var transportActionType = args[0].ToTransportValueType();
             var transportValueType = args[1].ToBooleanInt();
-            // only change it if it's different 
-            if (this.midiService.TransportModel.GetTransportValueFromTransportValueType(transportActionType) != transportValueType)
+
+            AddLog($"Transport {args[0]} {args[1]}", "SetTransport");
+
+            // only change it if it's different - unless it's stop !! 
+            if (this.midiService.TransportModel.GetTransportValueFromTransportValueType(transportActionType) != transportValueType || transportActionType == TransportUpdateValueType.Stop)
             {
                 this.midiService.SendSysExMessage(MidiCommand.UpdateTransport, new UpdateTransport() { TransportValueType = transportActionType, Value = transportValueType });
                 var state = this.WaitUntil(() =>
@@ -155,7 +241,8 @@ namespace Cubase.Macro.Services.Lex
                         case TransportUpdateValueType.Play:
                             return this.midiService.TransportModel.Play == transportValueType.IntToBool();
                         case TransportUpdateValueType.Stop:
-                            return this.midiService.TransportModel.Stop == transportValueType.IntToBool();
+                            // stop is a special case.. check play is false !
+                            return this.midiService.TransportModel.Play == false;
                         case TransportUpdateValueType.Record:
                             return this.midiService.TransportModel.Record == transportValueType.IntToBool();
                         case TransportUpdateValueType.Cycle:
@@ -169,12 +256,19 @@ namespace Cubase.Macro.Services.Lex
                             return false;
                     }
                 }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100));
+                AddLog($"Result {state}", "SetTransport");
                 if (!state)
                 {
                     SetVariableToTrueOrFalse(variable, false);
                     this.OnError.Invoke($"Could NOT set {args[0]} value to {args[1]}. The operation timed out");
                     return false;
                 }
+
+
+            }
+            else
+            {
+                AddLog($"The state of {transportActionType} is already set to {transportValueType}", "SetTransport");
             }
 
             SetVariableToTrueOrFalse(variable, true);
@@ -182,7 +276,7 @@ namespace Cubase.Macro.Services.Lex
         }
 
         [CubaseScriptMethod("SetSelected", "Sets an action (Mute, Solo, Record) to on/off on ALL selected tracks", "var boolResult = SetSelected(\"Record\",true)")]
-        private bool SetSelected(FunctionCallExpression functionCall, LexVariable? variable)
+        private object SetSelected(FunctionCallExpression functionCall, LexVariable? variable)
         {
             var selectedTracks = this.midiService.TrackCollection.GetSelectedTracks();
             if (selectedTracks.Count() == 0)
@@ -202,7 +296,7 @@ namespace Cubase.Macro.Services.Lex
 
             var trackActionType = args[0].ToTrackValueType();
             var trackValueType = args[1].ToBooleanInt();
-
+            AddLog($"{args[0]} {args[1]}", "SetSelected");
             if (trackActionType == TrackUpdateValueType.Unknown)
             {
                 SetVariableToTrueOrFalse(variable, false);
@@ -237,8 +331,29 @@ namespace Cubase.Macro.Services.Lex
             return true;
         }
 
+        [CubaseScriptMethod("CallScript", "Executes another script specified in the parameter - this is a blocking call", "var boolResult = CallScript(\"ScriptName\")")]
+        private object CallScript(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            var scriptParameters = this.GetFunctionArgumentsAsString(functionCall);
+            if (scriptParameters.Count == 0 || scriptParameters.Count > 1)
+            {
+                OnError("CallScript only takes 1 parameter. The name of the script!");
+                return false;
+            }
+            AddLog($"Calling script {scriptParameters.First()}", "CallScript");
+            var statements = this.scriptLoader.LoadScriptFromScriptName(scriptParameters.First(), OnError, (dummy) => { });
+            if (statements != null)
+            {
+                // not sure if this will work because i am calling it recursively !
+                var scriptinterpreter = this.serviceProvider.GetService<IMacroIntepreter>();
+                scriptinterpreter?.ProcessStatements(statements, OnError, (dummy) => { });
+                return true;
+            }
+            return false;
+        }
+
         [CubaseScriptMethod("ExecuteMidi", "Executes one or more Midi commands. The second parameter is the number of times to execute the command ", "var boolResult = ExecuteMidi(\"Cursor Back 1 Bar\",4)")]
-        private bool ExecuteMidi(FunctionCallExpression functionCall, LexVariable? variable)
+        private object ExecuteMidi(FunctionCallExpression functionCall, LexVariable? variable)
         {
             var midiCommandParameters = this.GetFunctionArgumentsAsString(functionCall);
             var iterationCount = 1;
@@ -250,6 +365,7 @@ namespace Cubase.Macro.Services.Lex
                     midiCommandParameters = new List<string> { midiCommandParameters.First() };
                 }
             }
+            AddLog($"Run midi {string.Join(" ,", midiCommandParameters.ToArray())}", "ExecuteMidi");
             for (int i = 0; i < iterationCount; i++)
             {
                 foreach (var midiCommandName in midiCommandParameters)
@@ -287,9 +403,50 @@ namespace Cubase.Macro.Services.Lex
                         SetVariableToTrueOrFalse(variable, false);
                         return false;
                     }
+                    AddLog($"Response {responseResult}", "ExecuteMidi");
                 }
             }
             SetVariableToTrueOrFalse(variable, true);
+            return true;
+        }
+
+        [CubaseScriptMethod("GetTransportLocation", "Gets the current transport location (as a string)", "var currentTransportLocation = GetTransportLocation()")]
+        public string GetTransportLocation(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            if (!this.midiService.MonitoringTransport)
+            {
+                this.midiService.StartTransportMonitoring();
+            }
+            var location = this.midiService.TransportLocation.LocationString;
+            AddLog($"Location: {location} ", "GetTransportLocation");
+            if (variable != null)
+            {
+                variable.Value = location;
+                variable.ValueType = typeof(string);
+            }
+            return location;
+        }
+
+        [CubaseScriptMethod("Wait", "Waits the specified number of Milliseconds. this is a non-blocking call", "Wait(2)")]
+        public object Wait(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            var args = this.GetFunctionArgumentsAsString(functionCall);
+            if (args.Count < 1 || args.Count > 1)
+            {
+                OnError?.Invoke("The Wait function only accepts on argument - which is the number of milliseconds to wait");
+                return false;
+            }
+            var isnumeric = int.TryParse(args.First(), out var millisecondsToWait);
+            if (!isnumeric)
+            {
+                OnError.Invoke($"The primary parameter should be the number of seconds to wait. the parameter passed is {args.First()}");
+            }
+            AddLog($"Waiting {millisecondsToWait}", "Wait");
+            this.WaitUntil(() =>
+            {
+                Thread.Sleep(millisecondsToWait);
+                return true;
+            }, TimeSpan.FromMilliseconds(millisecondsToWait), TimeSpan.FromMilliseconds(millisecondsToWait));
             return true;
         }
 
@@ -464,9 +621,24 @@ namespace Cubase.Macro.Services.Lex
                 .ToList();
         }
 
+        private void AddLog(string message, string? methodName = null)
+        {
+            this.internalLog.Add($"{DateTime.Now.TimeOfDay.ToString()} {methodName} {message}");
+        }
+
         public CubaseKeyCommandCollection GetMidiCommands()
         {
             return this.midiCommands;
+        }
+
+        public void ClearLogs()
+        {
+            this.internalLog = new List<string>();
+        }
+
+        public List<string> GetLog()
+        {
+            return this.internalLog;
         }
     }
 }

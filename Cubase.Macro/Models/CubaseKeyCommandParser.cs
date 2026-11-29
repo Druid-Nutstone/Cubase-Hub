@@ -1,5 +1,5 @@
 ﻿using Cubase.Macro.Common.Models;
-using Cubase.Macro.Services.Lex;
+using Cubase.Macro.Services.Scripts.Functions;
 using Cubase.Macro.Services.SysEx;
 using System.IO;
 using System.Xml.Linq;
@@ -35,7 +35,7 @@ namespace Cubase.Macro.Models
 
         private void AddScriptCommands(CubaseKeyCommandCollection commands)
         {
-            var scriptService = new ScriptService();
+            var scriptService = new ScriptLoader();
             foreach (var script in scriptService.GetScripts())
             {
                 commands.Add(new CubaseKeyCommand()
