@@ -13,7 +13,7 @@ namespace Cubase.Macro.Forms.Scripts
         private ScriptEditorControl editorControl;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public string Script { get; set; }
+        public ScriptInfo Script { get; set; }
 
         public EditScriptForm(IServiceProvider serviceProvider)
         {
@@ -40,9 +40,10 @@ namespace Cubase.Macro.Forms.Scripts
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (!string.IsNullOrEmpty(this.Script))
+            if (this.Script != null)
             {
-                this.editorControl.LoadScript(this.Script);
+                this.Text = $"Edit Script - {Path.GetFileNameWithoutExtension(this.Script.ScriptPath)}";
+                this.editorControl.LoadScript(File.ReadAllText(this.Script.ScriptPath));
             }
         }
 

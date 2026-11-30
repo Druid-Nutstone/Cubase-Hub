@@ -1,4 +1,5 @@
 ﻿using Cubase.Macro.Common.Models;
+using Cubase.Macro.Services.Scripts.Functions;
 using Microsoft.Extensions.DependencyInjection;
 using System.IO;
 
@@ -10,11 +11,14 @@ namespace Cubase.Macro.Forms.Scripts
 
         private ScriptIndexControl scriptIndex;
 
+        private IScriptLoader scriptLoader;
+
         public ScriptMainForm(IServiceProvider serviceProvider)
         {
             Application.SetColorMode(SystemColorMode.Dark);
             InitializeComponent();
             this.serviceProvider = serviceProvider;
+            this.scriptLoader = this.serviceProvider.GetService<IScriptLoader>();
             this.StartPosition = FormStartPosition.CenterScreen;
             this.Text = "Cubase Scripts";
             this.Initialise();
@@ -57,9 +61,9 @@ namespace Cubase.Macro.Forms.Scripts
             };
             if (fileOpen.ShowDialog() == DialogResult.OK)
             {
-                var content = File.ReadAllText(fileOpen.FileName);
+                var scriptInfo = this.scriptLoader.GetScriptFromFile(fileOpen.FileName);
                 EditScriptForm? newScriptForm = this.serviceProvider.GetService<EditScriptForm>();
-                newScriptForm.Script = content;
+                newScriptForm.Script = scriptInfo;
                 newScriptForm.Show();
             }
         }
@@ -67,7 +71,7 @@ namespace Cubase.Macro.Forms.Scripts
         private void NewScript_Click(object? sender, EventArgs e)
         {
             var newScriptForm = this.serviceProvider.GetService<EditScriptForm>();
-            newScriptForm.ShowDialog();
+            newScriptForm.Show();
         }
     }
 }

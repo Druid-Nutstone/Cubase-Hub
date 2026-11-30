@@ -12,5 +12,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         List<Statement>? LoadScriptFromScriptName(string scriptName, Action<string> onError, Action<string> onProgress);
 
+        ScriptInfo? GetScriptFromFile(string fileName);
+
     }
 }

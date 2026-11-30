@@ -37,22 +37,22 @@
             MainMenu.ImageScalingSize = new Size(20, 20);
             MainMenu.Location = new Point(0, 0);
             MainMenu.Name = "MainMenu";
-            MainMenu.Size = new Size(800, 28);
+            MainMenu.Size = new Size(1031, 24);
             MainMenu.TabIndex = 0;
             // 
             // MainPanel
             // 
             MainPanel.Dock = DockStyle.Fill;
-            MainPanel.Location = new Point(0, 28);
+            MainPanel.Location = new Point(0, 24);
             MainPanel.Name = "MainPanel";
-            MainPanel.Size = new Size(800, 422);
+            MainPanel.Size = new Size(1031, 547);
             MainPanel.TabIndex = 1;
             // 
             // EditScriptForm
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(1031, 571);
             Controls.Add(MainPanel);
             Controls.Add(MainMenu);
             MainMenuStrip = MainMenu;

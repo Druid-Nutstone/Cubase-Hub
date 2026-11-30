@@ -11,5 +11,7 @@
         public string Description { get; set; }
 
         public string ScriptPath { get; set; }
+
+        public DateTime LastModified { get; set; }
     }
 }
