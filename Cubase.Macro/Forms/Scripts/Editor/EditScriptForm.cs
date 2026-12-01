@@ -58,6 +58,7 @@ namespace Cubase.Macro.Forms.Scripts
             if (fileOpen.ShowDialog() == DialogResult.OK)
             {
                 var content = File.ReadAllText(fileOpen.FileName);
+                this.Text = $"Edit Script - {Path.GetFileNameWithoutExtension(fileOpen.FileName)}";
                 this.editorControl.LoadScript(content);
             }
         }
@@ -84,20 +85,29 @@ namespace Cubase.Macro.Forms.Scripts
 
         private string? IsValidScript()
         {
-            var script = this.editorControl.GetScriptContent();
-            var macroParser = new MacroParser(new LexParser().Parse(script));
-            var metaData = macroParser.ParseScriptMetaData();
-            if (string.IsNullOrEmpty(metaData.Name))
+            try
             {
-                MessageBox.Show("There is no NAME specified in the script");
+                var script = this.editorControl.GetScriptContent();
+                var macroParser = new MacroParser(new LexParser().Parse(script));
+                var metaData = macroParser.ParseScriptMetaData();
+                if (string.IsNullOrEmpty(metaData.Name))
+                {
+                    MessageBox.Show("There is no NAME specified in the script");
+                    return null;
+                }
+                if (string.IsNullOrEmpty(metaData.Description))
+                {
+                    MessageBox.Show("There is no Description specified in the script");
+                    return null;
+                }
+                return metaData.Name;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error parsing script {ex.Message}");
                 return null;
             }
-            if (string.IsNullOrEmpty(metaData.Description))
-            {
-                MessageBox.Show("There is no Description specified in the script");
-                return null;
-            }
-            return metaData.Name;
+
         }
     }
 }

@@ -9,6 +9,10 @@
     {
     }
 
+    public class ExitStatement : Statement
+    {
+    }
+
     // var track = ...
     public class VariableDeclaration : Statement
     {

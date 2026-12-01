@@ -19,19 +19,29 @@ namespace Cubase.Macro.Services.Scripts.Functions
             this.functionService = functionService;
         }
 
-        public void ProcessStatements(List<Statement> statements, Action<string> onError, Action<string> onProgress)
+        private bool exitRequested = false;
+
+        public bool ProcessStatements(List<Statement> statements, Action<string> onError, Action<string> onProgress)
         {
+            this.exitRequested = false;
+
+            var success = true;
 
             this.functionService.ClearLogs();
 
             this.variables = new LexVariableCollection();
 
-            this.OnError = onError;
+            this.OnError = (err) =>
+            {
+                success = false;
+                onError.Invoke(err);
+            };
 
             this.OnProgress = onProgress;
 
             this.ProcessStatementList(statements);
             OnProgress("Script Complete.");
+            return success;
         }
 
         private void ProcessVariable(VariableDeclaration variable)
@@ -70,10 +80,18 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private void ProcessStatementList(List<Statement> statements)
         {
+            if (this.exitRequested)
+            {
+                return;
+            }
+
             foreach (var statement in statements)
             {
                 switch (statement)
                 {
+                    case ExitStatement exit:
+                        this.exitRequested = true;
+                        return;
                     case VariableDeclaration varDecl:
                         ProcessVariable(varDecl);
                         break;
@@ -117,6 +135,11 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 }
 
                 this.ProcessStatementList(whileStatement.BodyStatements);
+
+                if (this.exitRequested)
+                {
+                    break;
+                }
             }
         }
 
@@ -180,6 +203,22 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                 case "!=":
                     return !Equals(left, right);
+                case ">":
+                    var leftNumgtr = (double)left;
+                    var rightNumgtr = (double)right;
+                    return leftNumgtr > rightNumgtr;
+                case "<":
+                    var leftNumlsn = (double)left;
+                    var rightNumlsn = (double)right;
+                    return leftNumlsn < rightNumlsn;
+                case "<=":
+                    var leftNumlsne = (double)left;
+                    var rightNumlsne = (double)right;
+                    return leftNumlsne <= rightNumlsne;
+                case ">=":
+                    var leftNumgte = (double)left;
+                    var rightNumgte = (double)right;
+                    return leftNumgte >= rightNumgte;
                 default:
                     return false;
             }

@@ -40,11 +40,22 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         private void RunScript_Click(object? sender, EventArgs e)
         {
             this.OnMessage("Running Script ..");
-            this.scriptRunner.RunScript(this.GetScriptContent(), (err) =>
+            try
             {
-                MessageBox.Show($"Script Failed. {Environment.NewLine} {err}");
-                this.OnError(err);
-            }, OnMessage);
+                this.scriptRunner.RunScript(this.GetScriptContent(), (err) =>
+                {
+                    MessageBox.Show($"Script Failed. {Environment.NewLine} {err}");
+                    this.OnError(err);
+                }, OnMessage);
+            }
+            catch (Exception ex)
+            {
+                this.OnError(ex.Message);
+                MessageBox.Show($"Script exception! {ex.Message}");
+            }
+            var logs = this.scriptRunner.GetLog();
+
+
         }
 
         private void OnError(string errText)

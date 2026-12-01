@@ -19,7 +19,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             using LexicalParser parser = LexicalParserFactory.CreateFrom("""
                 standard comments
-                keywords 'var', 'if', 'then', 'else', 'end', 'null', 'while', 'true', 'false', 'and', 'or', 'not'
+                keywords 'var', 'if', 'then', 'else', 'end', 'null', 'while', 'true', 'false', 'and', 'or', 'not', 'exit'
                 identifiers
                 numbers
                 double quoted strings
@@ -29,11 +29,18 @@ namespace Cubase.Macro.Services.Scripts.Functions
               """);
 
             parser.SetSource(macroText.AsReader());
-            while (!parser.IsAtEnd())
+            try
             {
-                tokens.Add(parser.GetNextToken());
-                //var typ = token.GetType();
-                //Console.WriteLine(token);
+                while (!parser.IsAtEnd())
+                {
+                    tokens.Add(parser.GetNextToken());
+                    //var typ = token.GetType();
+                    //Console.WriteLine(token);
+                }
+            }
+            catch (Exception ex)
+            {
+                // nop
             }
             return tokens;
         }

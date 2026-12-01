@@ -29,6 +29,9 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             "else",
             "end",
             "end if",
+            "while",
+            "end while",
+            "exit",
             "var"
         };
 
@@ -46,7 +49,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             RegexOptions.Compiled);
 
         private static readonly Regex KeywordRegex = new(
-            @"\bend\s+if\b|\b(?:if|then|else|var)\b",
+            @"\bend\s+(?:if|while)\b|\b(?:if|then|else|var|while|exit)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex FunctionCallRegex = new(

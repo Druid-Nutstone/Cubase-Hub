@@ -32,6 +32,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private LexVariableCollection AllVariables;
 
+        private int delayBetweenCommands = 100; // default to 100 milliseconds between each command or midi call
+
         public ScriptFunctionService(IMidiService midiService,
                                      IScriptLoader scriptLoader,
                                      IScriptParameterService scriptParameterService,
@@ -39,6 +41,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
         {
             this.functions = new Dictionary<string, Func<FunctionCallExpression, LexVariable?, object>>()
             {
+                {"SetDelay", this.SetDelay  },
                 {"RecordEnableByName",  this.RecordEnableByName},
                 {"RecordDisableByName",  this.RecordDisableByName},
                 {"MuteEnableByName",  this.MuteEnableByName},
@@ -49,9 +52,13 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 {"SelectDisableByName", this.SelectDisableByName },
                 {"SetSelected", this.SetSelected },
                 {"SetTransport", this.SetTransport },
+                {"GetTransport", this.GetTransport },
                 {"ExecuteMidi", this.ExecuteMidi },
                 {"CallScript", this.CallScript },
                 {"GetTransportLocation", this.GetTransportLocation },
+                {"GetTransportLocationAsNumber", this.GetTransportLocationAsNumber },
+                {"SetTransportLocation", this.SetTransportLocation },
+                {"GetTransportBar", this.GetTransportBar },
                 {"Wait", this.Wait },
                 {"SetParameter", this.SetParameter },
                 {"GetParameter", this.GetParameter }
@@ -94,10 +101,47 @@ namespace Cubase.Macro.Services.Scripts.Functions
             var func = this.functions.FirstOrDefault(x => x.Key.Equals(functionCall.Name, StringComparison.OrdinalIgnoreCase));
             if (!string.IsNullOrEmpty(func.Key))
             {
+                if (this.delayBetweenCommands > 0)
+                {
+                    this.WaitUntil(() =>
+                    {
+                        Thread.Sleep(this.delayBetweenCommands);
+                        return true;
+                    }, TimeSpan.FromMilliseconds(this.delayBetweenCommands), TimeSpan.FromMilliseconds(this.delayBetweenCommands));
+                }
+                ;
                 this.OnProgress($"Executing function {func.Key}");
                 return this.functions[func.Key](functionCall, variable);
             }
             onError?.Invoke($"Could not find function {functionCall.Name}");
+            return false;
+        }
+
+        [CubaseScriptMethod("SetDelay", "Sets the default delay time (in millisecinds) between eaxh function or midi call", "SetDelay(100)")]
+        public object SetDelay(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            if (functionCall.Arguments.Count != 1)
+            {
+                OnError?.Invoke("SetDelay requires one parameter. The number of milliseconds to wait between each function or midi call");
+                return false;
+            }
+            ;
+
+            if (functionCall.Arguments[0] is LiteralExpression litExpr)
+            {
+                if (litExpr.Value is int delay)
+                {
+                    this.delayBetweenCommands = delay;
+                    return true;
+                }
+                else
+                {
+                    OnError?.Invoke($"SetDelay requires an integer parameter. The number of milliseconds to wait between each function or midi call. The parameter passed was {litExpr.Value}");
+                    return false;
+                }
+            }
+            ;
+            SetVariableToTrueOrFalse(variable, false);
             return false;
         }
 
@@ -208,10 +252,55 @@ namespace Cubase.Macro.Services.Scripts.Functions
             var varName = args.First();
 
             var lexVariable = this.scriptParameterService.GetParameter(varName);
-
-            variable.Value = lexVariable.Value;
-            variable.ValueType = lexVariable.ValueType;
+            // if no variable set .. default to false
+            if (lexVariable == null)
+            {
+                variable.Value = false;
+                variable.ValueType = typeof(bool);
+            }
+            else
+            {
+                variable.Value = lexVariable.Value;
+                variable.ValueType = lexVariable.ValueType;
+            }
             return true;
+        }
+
+        [CubaseScriptMethod("GetTransport", "Gets the status of a transport button (true/false) (Play, Stop, PunchIn, PunchOut etc)", "var buttonState = GetTransport(\"Play\")")]
+        private object GetTransport(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+
+            var args = this.GetFunctionArgumentsAsString(functionCall);
+            if (args.Count != 1)
+            {
+                SetVariableToTrueOrFalse(variable, false);
+                this.OnError.Invoke("SetTransport requires 1 parameter. (Play, Stop, Record, Cycle, PunchIn, PunchOut");
+                return false;
+            }
+            var state = false;
+
+            switch (args.First().ToLower())
+            {
+                case "stop":
+                case "play":
+                    state = this.midiService.TransportModel.Play;
+                    break;
+                case "punchin":
+                    state = this.midiService.TransportModel.PunchIn;
+                    break;
+                case "punchout":
+                    state = this.midiService.TransportModel.PunchOut;
+                    break;
+                case "record":
+                    state = this.midiService.TransportModel.Record;
+                    break;
+                case "cycle":
+                    state = this.midiService.TransportModel.Record;
+                    break;
+            }
+            AddLog($"Get Transport {args.First()} Value is {state}", "GetTransport");
+            SetVariableToTrueOrFalse(variable, state);
+            return state;
         }
 
         [CubaseScriptMethod("SetTransport", "Set a transport button (Play, Stop, PunchIn, PunchOut etc) to true (on) or false (off) ", "var boolResult = SetTransport(\"Play\",true)")]
@@ -346,8 +435,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             {
                 // not sure if this will work because i am calling it recursively !
                 var scriptinterpreter = this.serviceProvider.GetService<IMacroIntepreter>();
-                scriptinterpreter?.ProcessStatements(statements, OnError, (dummy) => { });
-                return true;
+                return scriptinterpreter?.ProcessStatements(statements, OnError, (dummy) => { });
             }
             return false;
         }
@@ -410,13 +498,51 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return true;
         }
 
+        [CubaseScriptMethod("GetTransportBar", "Gets the current transport bar (as int)", "var currentTransportBar = GetTransportBar()")]
+        public object GetTransportBar(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            this.EnsureTransportMonitoring();
+            return this.midiService.TransportLocation.BarBeatTime;
+        }
+
+        [CubaseScriptMethod("SetTransportLocation", "Sets the transport location from the string specified", "var locationSet = SetTransportLocation(locationAsString)")]
+        public object SetTransportLocation(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            var args = this.GetFunctionArgumentsAsString(functionCall);
+            if (args.Count < 1 || args.Count > 1)
+            {
+                OnError.Invoke("SetTransportlocation only accepts one string parameter. The target location.");
+                return false;
+            }
+
+            // get current location 
+            var currentLocation = this.midiService.TransportLocation.LocationString;
+            var newLocation = args.First();
+
+            if (currentLocation.Equals(newLocation))
+            {
+                var eMsg = $"target location {newLocation} and current location {currentLocation} are the same!";
+                AddLog(eMsg, "SetTransportLocation");
+                OnError.Invoke(eMsg);
+                return false;
+            }
+
+            AddLog($"Setting transport location to {args.First()} from {currentLocation}", "SetTransportLocation");
+
+            this.midiService.SendSysExMessage<TransportLocationUpdate>(MidiCommand.SetTransportLocation, new TransportLocationUpdate() { Location = args.First() });
+            var result = WaitUntil(() =>
+            {
+                return currentLocation != this.midiService.TransportLocation.LocationString;
+            }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50));
+
+            SetVariableToTrueOrFalse(variable, result);
+            return true;
+        }
+
         [CubaseScriptMethod("GetTransportLocation", "Gets the current transport location (as a string)", "var currentTransportLocation = GetTransportLocation()")]
         public string GetTransportLocation(FunctionCallExpression functionCall, LexVariable? variable)
         {
-            if (!this.midiService.MonitoringTransport)
-            {
-                this.midiService.StartTransportMonitoring();
-            }
+            this.EnsureTransportMonitoring();
             var location = this.midiService.TransportLocation.LocationString;
             AddLog($"Location: {location} ", "GetTransportLocation");
             if (variable != null)
@@ -425,6 +551,39 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 variable.ValueType = typeof(string);
             }
             return location;
+        }
+
+        [CubaseScriptMethod("GetTransportLocationAsNumber", "Gets the current transport location (as a double)", "var currentTransportLocationDouble = GetTransportLocationAsNumber()")]
+
+        public object GetTransportLocationAsNumber(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            this.EnsureTransportMonitoring();
+            var location = this.midiService.TransportLocation.LocationString;
+            var locationBits = location.Split('.', StringSplitOptions.TrimEntries);
+            var thousants = double.Parse(locationBits[0]) * 1000;
+            var hundreds = double.Parse(locationBits[1]) * 100;
+            var tens = double.Parse(locationBits[2]) * 10;
+            var extra = double.Parse(locationBits[3]);
+            var asNumber = thousants + hundreds + tens + extra;
+            AddLog($"Location: {location} as number {asNumber} ", "GetTransportLocationAsNumber");
+            if (variable != null)
+            {
+                variable.Value = asNumber;
+                variable.ValueType = typeof(double);
+            }
+            return asNumber;
+        }
+
+        private void EnsureTransportMonitoring()
+        {
+            if (!this.midiService.MonitoringTransport)
+            {
+                this.midiService.StartTransportMonitoring();
+                WaitUntil(() =>
+                {
+                    return this.midiService.TransportLocation != null && !string.IsNullOrEmpty(this.midiService.TransportLocation.LocationString);
+                }, TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(50));
+            }
         }
 
         [CubaseScriptMethod("Wait", "Waits the specified number of Milliseconds. this is a non-blocking call", "Wait(2)")]
@@ -610,15 +769,40 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private List<string> GetFunctionArgumentsAsString(FunctionCallExpression functionCallExpression)
         {
+            var args = new List<string>();
+
             if (functionCallExpression?.Arguments == null)
             {
                 return new List<string>();
             }
 
-            return functionCallExpression.Arguments
-                .OfType<LiteralExpression>()
-                .Select(literal => literal.Value?.ToString() ?? string.Empty)
-                .ToList();
+            foreach (var item in functionCallExpression.Arguments)
+            {
+                if (item is LiteralExpression varLit)
+                {
+                    args.Add(varLit.Value?.ToString() ?? string.Empty);
+                }
+                if (item is VariableExpression varVariable)
+                {
+                    var lexVar = this.AllVariables.GetVariableByName(varVariable.Name);
+                    if (lexVar != null)
+                    {
+                        if (lexVar.Value != null)
+                        {
+                            args.Add(lexVar.Value.ToString());
+                        }
+                        else
+                        {
+                            OnError.Invoke($"The variable {lexVar.Name} has no value");
+                        }
+                    }
+                    else
+                    {
+                        OnError.Invoke($"Could not find a value for {varVariable.Name}");
+                    }
+                }
+            }
+            return args;
         }
 
         private void AddLog(string message, string? methodName = null)

@@ -65,7 +65,9 @@ var sysexCommand = {
 
         UpdateTrack,
 
-        UpdateTransport
+        UpdateTransport,
+
+        SetTransportLocation
 
     }
 }
