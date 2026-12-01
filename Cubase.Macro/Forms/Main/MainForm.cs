@@ -67,7 +67,7 @@ namespace Cubase.Macro
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool PositionCubaseWithMouse { get; set; } = true;
 
-        private Dictionary<string, Func<CubaseKeyCommand, bool>> macroProcessors;
+        private Dictionary<string, Func<CubaseKeyCommand, MacroButton, CubaseMacro, bool>> macroProcessors;
 
         public MainForm(IKeyboardService keyboardService,
                         IConfigurationService configurationService,
@@ -98,7 +98,7 @@ namespace Cubase.Macro
             LoadMacros();
             this.ShowMacros();
             this.HookMouseMove(this);
-            this.macroProcessors = new Dictionary<string, Func<CubaseKeyCommand, bool>>()
+            this.macroProcessors = new Dictionary<string, Func<CubaseKeyCommand, MacroButton, CubaseMacro, bool>>()
             {
                 { CubaseMacroConstants.Midi, this.RunMidiMacro },
                 { CubaseMacroConstants.SysEx, this.RunSysexMacro },
@@ -172,14 +172,14 @@ namespace Cubase.Macro
                         {
                             currentMacro.Macros.Where(x => x.ToggleState == CubaseMacroToggleState.On).ToList().ForEach(x =>
                             {
-                                RunMacro(x.ToggleOffKeys, x);
+                                RunMacro(x.ToggleOffKeys, x, null);
                                 x.ToggleState = CubaseMacroToggleState.Off;
                             });
                         }
                     }
                     if (currentMacro.MenuChangesVisibility)
                     {
-                        RunMacro([CubaseKeyCommand.Deserialise(this.configurationService.Configuration.ResetVisibilityKey)], currentMacro);
+                        RunMacro([CubaseKeyCommand.Deserialise(this.configurationService.Configuration.ResetVisibilityKey)], currentMacro, null);
                     }
                 }
                 else
@@ -202,23 +202,27 @@ namespace Cubase.Macro
                     {
                         macro.ToggleState = CubaseMacroToggleState.On;
                         macroButton.SetBlockCursor();
-                        RunMacro(macro.ToggleOnKeys, macro);
-                        macroButton.SetDefaultCursor();
-
+                        RefreshWindow();
+                        RunMacro(macro.ToggleOnKeys, macro, macroButton);
                     }
                     else
                     {
                         macro.ToggleState = CubaseMacroToggleState.Off;
                         macroButton.SetBlockCursor();
-                        RunMacro(macro.ToggleOffKeys, macro);
-                        macroButton.SetDefaultCursor();
+                        RefreshWindow();
+                        RunMacro(macro.ToggleOffKeys, macro, macroButton);
                     }
                 }
                 else
                 {
-                    RunMacro(macro.ToggleOnKeys, macro);
+                    macroButton.SetBlockCursor();
+                    macroButton.SetScriptNonToggleStateExecutionColourAndText();
+                    RefreshWindow();
+                    RunMacro(macro.ToggleOnKeys, macro, macroButton);
                 }
+                macroButton.SetDefaultCursor();
                 macroButton.SetColoursAndTitle();
+                this.Invalidate();
                 this.windowService.BringCubaseToFront();
             }
             else if (macro.MacroType == CubaseMacroType.Menu)
@@ -226,11 +230,16 @@ namespace Cubase.Macro
                 if (macro.ToggleOnKeys.Count > 0)
                 {
                     macroButton.SetBlockCursor();
-                    RunMacro(macro.ToggleOnKeys, macro);
+                    RunMacro(macro.ToggleOnKeys, macro, macroButton);
                 }
                 this.mainMenuControl.InitialiseMain(macro, MacroClicked, this.OnBackClicked, this, this.configurationService, this.pluginManagerService);
                 macroButton.SetDefaultCursor();
                 this.windowService.BringCubaseToFront();
+            }
+
+            static void RefreshWindow()
+            {
+                Application.DoEvents();
             }
         }
 
@@ -302,7 +311,7 @@ namespace Cubase.Macro
             }
         }
 
-        private bool RunSysexMacro(CubaseKeyCommand command)
+        private bool RunSysexMacro(CubaseKeyCommand command, MacroButton macroButton, CubaseMacro macro)
         {
             return this.sysExService.ExecuteSysExCommand(command.Name, (err) =>
             {
@@ -310,15 +319,16 @@ namespace Cubase.Macro
             });
         }
 
-        private bool RunMidiScript(CubaseKeyCommand command)
+        private bool RunMidiScript(CubaseKeyCommand command, MacroButton macroButton, CubaseMacro macro)
         {
             return this.scriptService.RunScriptFromFileName(command.ScriptPath, (err) =>
             {
                 MessageBox.Show($"Error running {command.Name}. {err}");
             }, (progress) => { });
+
         }
 
-        private bool RunMidiMacro(CubaseKeyCommand command)
+        private bool RunMidiMacro(CubaseKeyCommand command, MacroButton macroButton, CubaseMacro macro)
         {
             var haveMidiResponse = false;
             this.midiService.OnMidiResponse = (midiResponse) =>
@@ -357,21 +367,25 @@ namespace Cubase.Macro
             return result;
         }
 
-        private void RunMacro(List<CubaseKeyCommand> macros, CubaseMacro macro)
+        private void RunMacro(List<CubaseKeyCommand> macros, CubaseMacro macro, MacroButton macroButton)
         {
             HaveError = false;
             bool okToContinue = true;
             ToBack();
-            Thread.Sleep(300);
+            Thread.Sleep(200);
 
             foreach (var command in macros)
             {
                 if (okToContinue)
                 {
-
+                    if (!this.windowService.IsCubaseActive())
+                    {
+                        MessageBox.Show("Cubase is not active. Please ensure Cubase is running and active before executing macros.");
+                        return;
+                    }
                     if (this.macroProcessors.ContainsKey(command.Category))
                     {
-                        this.macroProcessors[command.Category](command);
+                        var result = this.macroProcessors[command.Category](command, macroButton, macro);
                     }
                     else
                     {

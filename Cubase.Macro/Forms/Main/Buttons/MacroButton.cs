@@ -9,7 +9,7 @@ namespace Cubase.Macro.Forms.Main.Buttons
 
         private CubaseMacro Macro;
 
-        private System.Windows.Forms.Timer animate;
+        private System.Windows.Forms.Timer? animate;
 
         private Color[] borderColours = new Color[] { Color.DarkGreen, Color.White };
 
@@ -36,12 +36,40 @@ namespace Cubase.Macro.Forms.Main.Buttons
         public void SetBlockCursor()
         {
             this.Cursor = Cursors.WaitCursor;
+            this.Enabled = false;
             this.Update();
         }
 
         public void SetDefaultCursor()
         {
             this.Cursor = Cursors.Hand;
+            this.Enabled = true;
+            this.Update();
+        }
+
+        public void SetScriptNonToggleStateExecutionColourAndText()
+        {
+            if (this.InvokeRequired)
+            {
+                this.BeginInvoke(new Action(SetScriptNonToggleStateExecutionColourAndText));
+                return;
+            }
+
+            var existingBackColour = Color.FromArgb(Macro.BackgroundColourARGB);
+
+            // Lighten instead of halving so the change is clearly visible while staying opaque (255)
+            int r = Math.Min(255, existingBackColour.R + 70);
+            int g = Math.Min(255, existingBackColour.G + 70);
+            int b = Math.Min(255, existingBackColour.B + 70);
+
+            this.BackColor = Color.FromArgb(255, r, g, b);
+            this.ForeColor = Color.DarkRed;
+
+
+            // Avoid stacking duplicate "Running .." lines if called again
+            string baseText = this.Text.Split(new[] { Environment.NewLine }, StringSplitOptions.None)[0];
+            this.Text = $"{baseText}{Environment.NewLine}Running ..";
+
             this.Update();
         }
 
@@ -52,11 +80,18 @@ namespace Cubase.Macro.Forms.Main.Buttons
                 this.BackColor = Color.FromArgb(this.Macro.ToggleBackgroundColourARGB);
                 this.ForeColor = Color.FromArgb(this.Macro.ToggleForegroundColourARGB);
                 this.Text = this.Macro.TitleToggle;
-                this.animate = new Timer();
-                this.animate.Interval = 500;
+                this.animate = new Timer() { Interval = 500 };
                 var colourIndex = 0;
                 this.animate.Tick += (s, e) =>
                 {
+                    if (this.Macro.ToggleState != CubaseMacroToggleState.On)
+                    {
+                        this.animate.Stop();
+                        this.animate.Dispose();
+                        this.animate = null;
+                        this.FlatAppearance.BorderColor = Color.FromArgb(this.Macro.BackgroundColourARGB);
+                        return;
+                    }
                     this.FlatAppearance.BorderColor = this.borderColours[colourIndex];
                     this.Update();
                     colourIndex = colourIndex == 0 ? 1 : 0;
@@ -65,11 +100,12 @@ namespace Cubase.Macro.Forms.Main.Buttons
             }
             else
             {
+                this.animate?.Stop();
+                this.animate?.Dispose();
+                this.animate = null;
                 this.BackColor = Color.FromArgb(this.Macro.BackgroundColourARGB);
                 this.ForeColor = Color.FromArgb(this.Macro.ForegroundColourARGB);
                 this.Text = this.Macro.Title;
-                this.animate?.Stop();
-                this.animate?.Dispose();
             }
             this.FlatAppearance.MouseOverBackColor = this.BackColor;
             this.FlatAppearance.MouseDownBackColor = this.BackColor;
