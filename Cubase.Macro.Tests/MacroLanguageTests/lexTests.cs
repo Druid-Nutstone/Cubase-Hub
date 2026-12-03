@@ -4,10 +4,34 @@
     public class lexTests : BaseMidiTest
     {
 
-        private static bool UseFakes = false;
+        private static bool UseFakes = true;
 
         public lexTests() : base(UseFakes)
         {
+        }
+
+        [TestMethod]
+        public void Test_Functions()
+        {
+            this.StartMidiService();
+            string script = """
+                [Description("Record with either punch in or punch in/out. ")]
+                [Name("Record")]
+                [Parameter("Punch In", true)]
+                [Parameter("Punch Out", false)]
+                var punchIn = GetParameter("Punch In")
+                var punchOut = GetParameter("Punch Out") 
+
+                if (punchIn == true) and (punchOut == false) then 
+                   var setLocatorResult = ExecuteMidi("Set Left Locator")
+                end if
+                
+                """;
+
+            this.cLService.RunScript(script, (error) =>
+            {
+                Console.WriteLine(error);
+            }, (p) => { });
         }
 
         [TestMethod]

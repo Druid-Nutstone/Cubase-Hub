@@ -1,4 +1,8 @@
-﻿using Cubase.Macro.Common.Models;
+﻿
+using Cubase.Macro.Common.Models;
+using Cubase.Macro.Services.Scripts.Parameters;
+using Microsoft.Extensions.Logging;
+using System.Globalization;
 
 namespace Cubase.Macro.Services.Scripts.Functions
 {
@@ -10,20 +14,46 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private readonly IScriptFunctionService functionService;
 
+        private readonly IScriptParameterService scriptParameterService;
+
+        private readonly Dictionary<string, FunctionDeclaration> userFunctions =
+            new Dictionary<string, FunctionDeclaration>(
+                StringComparer.OrdinalIgnoreCase);
+
         private Action<string> OnError;
-
         private Action<string> OnProgress;
-
-        public MacroIntepreter(IScriptFunctionService functionService)
-        {
-            this.functionService = functionService;
-        }
 
         private bool exitRequested = false;
 
-        public bool ProcessStatements(List<Statement> statements, Action<string> onError, Action<string> onProgress)
+        private int temporaryVariableCounter = 0;
+
+        private ILogger<MacroIntepreter> log;
+
+        private string scriptName = string.Empty;
+
+        public MacroIntepreter(IScriptFunctionService functionService,
+                               ILogger<MacroIntepreter> logger,
+                               IScriptParameterService scriptParameterService)
+        {
+            this.functionService = functionService;
+            this.log = logger;
+            this.scriptParameterService = scriptParameterService;
+        }
+
+        // ==========================================
+        // EXECUTE SCRIPT
+        // ==========================================
+
+        public bool ProcessStatements(
+            List<Statement> statements,
+            Action<string> onError,
+            Action<string> onProgress,
+            ScriptInfo? scriptInfo)
         {
             this.exitRequested = false;
+            this.temporaryVariableCounter = 0;
+
+            this.scriptName = scriptInfo?.Name ?? "Unnamed Script";
 
             var success = true;
 
@@ -31,7 +61,16 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             this.variables = new LexVariableCollection();
 
-            this.OnError = (err) =>
+            this.userFunctions.Clear();
+
+            // populate any variables that were passed in via the scriptInfo
+            if (scriptInfo?.Parameters != null)
+            {
+                this.scriptParameterService.AddFromMetaData(scriptInfo);
+            }
+            ;
+
+            this.OnError = err =>
             {
                 success = false;
                 onError.Invoke(err);
@@ -39,90 +78,171 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             this.OnProgress = onProgress;
 
-            this.ProcessStatementList(statements);
+            // Register all user-defined functions first.
+            // This allows a function to be called before its declaration.
+            RegisterFunctions(statements);
+
+            // Execute the main script, skipping function declarations.
+            var mainStatements = statements
+                .Where(s => s is not FunctionDeclaration)
+                .ToList();
+
+            ProcessStatementList(mainStatements);
+
             OnProgress("Script Complete.");
+
             return success;
         }
 
+        // ==========================================
+        // REGISTER USER FUNCTIONS
+        // ==========================================
+
+        private void RegisterFunctions(List<Statement> statements)
+        {
+            foreach (var statement in statements)
+            {
+                if (statement is not FunctionDeclaration function)
+                    continue;
+
+                if (userFunctions.ContainsKey(function.Name))
+                {
+                    OnError($"Function '{function.Name}' has already been declared.");
+                    continue;
+                }
+                Log($"Registering function '{function.Name}'");
+                userFunctions.Add(function.Name, function);
+            }
+        }
+
+        // ==========================================
+        // VARIABLES
+        // ==========================================
+
         private void ProcessVariable(VariableDeclaration variable)
         {
-            var newVariable = this.variables.AddVariable(variable.Name);
+            var newVariable = variables.AddVariable(variable.Name);
+
             EvaluateAndAssign(variable.Value, newVariable);
         }
 
         private void ProcessAssignment(AssignmentStatement assignment)
         {
-            var existingVar = this.variables.GetVariableByName(assignment.Name)
-                              ?? this.variables.AddVariable(assignment.Name);
+            var existingVar = variables.GetVariableByName(assignment.Name)
+                              ?? variables.AddVariable(assignment.Name);
+
             EvaluateAndAssign(assignment.Value, existingVar);
         }
 
-        private void EvaluateAndAssign(Expression? valueExpr, LexVariable targetVariable)
+        private void EvaluateAndAssign(
+            Expression? valueExpr,
+            LexVariable targetVariable)
         {
-            switch (valueExpr)
-            {
-                case FunctionCallExpression fce:
-                    this.ProcessFunctionCallExpression(fce, targetVariable);
-                    break;
-                case VariableExpression varExpr:
-                    targetVariable.Value = ProcessVariableExpression(varExpr);
-                    break;
-                case LiteralExpression litExpr:
-                    targetVariable.Value = litExpr.Value;
-                    break;
-            }
+            targetVariable.Value = EvaluateExpression(
+                valueExpr,
+                targetVariable);
+            Log($"Variable '{targetVariable.Name}' assigned value: {targetVariable.Value}");
         }
 
-        private void ProcessFunctionCallExpression(FunctionCallExpression functionCall, LexVariable? variable = null)
+        // ==========================================
+        // STATEMENT EXECUTION
+        // ==========================================
+        private ExecutionResult ProcessStatementList(List<Statement> statements)
         {
-            var result = this.functionService.ExecuteFunction(functionCall, this.OnError, this.OnProgress, variables, variable);
-        }
+            var result = new ExecutionResult();
 
-        private void ProcessStatementList(List<Statement> statements)
-        {
-            if (this.exitRequested)
+            if (exitRequested)
             {
-                return;
+                Log("Exit requested, stopping execution of statement list.");
+                result.ShouldExit = true;
+                return result;
             }
 
             foreach (var statement in statements)
             {
                 switch (statement)
                 {
-                    case ExitStatement exit:
-                        this.exitRequested = true;
-                        return;
+                    case ExitStatement:
+                        exitRequested = true;
+                        result.ShouldExit = true;
+                        return result;
+
+                    case ReturnStatement returnStatement:
+                        result.ShouldReturn = true;
+                        result.ReturnValue = EvaluateExpression(returnStatement.Value);
+                        Log($"Return statement executed with value: {result.ReturnValue}");
+                        return result;
+
+                    case FunctionDeclaration:
+                        break;
+
                     case VariableDeclaration varDecl:
                         ProcessVariable(varDecl);
                         break;
+
                     case AssignmentStatement assignStmt:
                         ProcessAssignment(assignStmt);
                         break;
-                    case ExpressionStatement varExpr:
-                        switch (varExpr.Expression)
-                        {
-                            case FunctionCallExpression varFCE:
-                                ProcessFunctionCallExpression(varFCE);
-                                break;
-                        }
+
+                    case ExpressionStatement expressionStatement:
+                        EvaluateExpression(expressionStatement.Expression);
                         break;
-                    case IfStatement varIf:
-                        ProcessIfStatement(varIf);
+
+                    case IfStatement ifStatement:
+                        result = ProcessIfStatement(ifStatement);
+
+                        if (result.ShouldReturn || result.ShouldExit)
+                            return result;
+
                         break;
-                    case WhileStatement varWhile:
-                        ProcessWhileStatement(varWhile);
+
+                    case WhileStatement whileStatement:
+                        result = ProcessWhileStatement(whileStatement);
+
+                        if (result.ShouldReturn || result.ShouldExit)
+                            return result;
+
                         break;
+
                     case null:
-                        this.OnError("Statement is null in macro");
+                        OnError("Statement is null in macro");
                         break;
+
                     default:
-                        this.OnError($"Unsupported statement: {statement.GetType().Name}");
+                        OnError($"Unsupported statement: {statement.GetType().Name}");
                         break;
                 }
+
+                if (exitRequested)
+                {
+                    result.ShouldExit = true;
+                    return result;
+                }
             }
+
+            return result;
         }
 
-        private void ProcessWhileStatement(WhileStatement whileStatement)
+        // ==========================================
+        // IF STATEMENT
+        // ==========================================
+
+        private ExecutionResult ProcessIfStatement(IfStatement ifStatement)
+        {
+            Log($"Evaluating IF statement with condition: {ifStatement.Condition}");
+            bool shouldContinue = EvaluateCondition(ifStatement.Condition);
+
+            if (shouldContinue)
+                return ProcessStatementList(ifStatement.ThenStatements);
+
+            return ProcessStatementList(ifStatement.ElseStatements);
+        }
+
+        // ==========================================
+        // WHILE STATEMENT
+        // ==========================================
+
+        private ExecutionResult ProcessWhileStatement(WhileStatement whileStatement)
         {
             int iterations = 0;
 
@@ -130,28 +250,120 @@ namespace Cubase.Macro.Services.Scripts.Functions
             {
                 if (++iterations > MaxLoopIterations)
                 {
-                    this.OnError($"While loop exceeded maximum iteration limit ({MaxLoopIterations}).");
+                    OnError(
+                        $"While loop exceeded maximum iteration limit ({MaxLoopIterations}).");
+
                     break;
                 }
 
-                this.ProcessStatementList(whileStatement.BodyStatements);
+                var result = ProcessStatementList(whileStatement.BodyStatements);
 
-                if (this.exitRequested)
-                {
-                    break;
-                }
+                if (result.ShouldReturn || result.ShouldExit)
+                    return result;
             }
+
+            return new ExecutionResult();
         }
+
+        // ==========================================
+        // EXPRESSIONS
+        // ==========================================
+
+        private object? EvaluateExpression(
+            Expression? expression,
+            LexVariable? targetVariable = null)
+        {
+            return expression switch
+            {
+                LiteralExpression literal =>
+                    literal.Value,
+
+                VariableExpression variable =>
+                    ProcessVariableExpression(variable),
+
+                FunctionCallExpression functionCall =>
+                    ProcessFunctionCallExpression(
+                        functionCall,
+                        targetVariable),
+
+                BinaryExpression binary =>
+                    ProcessBinaryExpression(binary),
+
+                _ => null
+            };
+        }
+
+        // ==========================================
+        // FUNCTION CALLS
+        // ==========================================
+
+        private object? ProcessFunctionCallExpression(
+            FunctionCallExpression functionCall,
+            LexVariable? targetVariable = null)
+        {
+            // Is this one of our own functions?
+            if (userFunctions.TryGetValue(
+                    functionCall.Name,
+                    out var userFunction))
+            {
+                object? returnValue = ExecuteUserFunction(
+                    userFunction,
+                    functionCall);
+
+                if (targetVariable != null)
+                    targetVariable.Value = returnValue;
+                Log($"Executing user-defined function '{functionCall.Name}' which returned {returnValue}");
+                return returnValue;
+            }
+            Log($"Executing FunctionService Function '{functionCall.Name}' with variable Name:{targetVariable?.Name} Value:{targetVariable?.Value} Type:{targetVariable?.ValueType} ");
+            // Otherwise execute a built-in Cubase function.
+            var result = functionService.ExecuteFunction(
+                functionCall,
+                OnError,
+                OnProgress,
+                variables,
+                targetVariable);
+
+            if (targetVariable != null)
+                targetVariable.Value = result;
+
+            return result;
+        }
+
+        // ==========================================
+        // USER-DEFINED FUNCTION EXECUTION
+        // ==========================================
+
+        private object? ExecuteUserFunction(
+            FunctionDeclaration function,
+            FunctionCallExpression functionCall)
+        {
+            Log($"Executing user-defined function '{function.Name}'");
+            // This implementation currently supports parameterless functions.
+            if (functionCall.Arguments.Count > 0)
+            {
+                OnError(
+                    $"Function '{function.Name}' does not accept arguments.");
+
+                return null;
+            }
+
+            var result = ProcessStatementList(
+                function.BodyStatements);
+
+            return result.ReturnValue;
+        }
+
+        // ==========================================
+        // CONDITIONS
+        // ==========================================
 
         private bool EvaluateCondition(Expression? condition)
         {
-            return condition switch
-            {
-                BinaryExpression binExpr => ProcessBinaryExpression(binExpr),
-                VariableExpression varExpr => IsTruthy(ProcessVariableExpression(varExpr)),
-                LiteralExpression litExpr => IsTruthy(litExpr.Value),
-                _ => false
-            };
+            var result = EvaluateExpression(condition);
+            var truthy = IsTruthy(result);
+            Log($"Evaluating condition: {condition} => {truthy}");
+            return truthy;
         }
 
         private static bool IsTruthy(object? value)
@@ -161,40 +373,45 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 null => false,
                 bool b => b,
                 double d => d != 0,
+                float f => f != 0,
                 int i => i != 0,
+                long l => l != 0,
                 string s => !string.IsNullOrEmpty(s),
                 _ => true
             };
         }
 
-        private void ProcessIfStatement(IfStatement ifStatement)
-        {
-            bool shouldContinue = EvaluateCondition(ifStatement.Condition);
-            if (shouldContinue)
-            {
-                this.ProcessStatementList(ifStatement.ThenStatements);
-            }
-            else
-            {
-                this.ProcessStatementList(ifStatement.ElseStatements);
-            }
-        }
+        // ==========================================
+        // BINARY EXPRESSIONS
+        // ==========================================
 
-        private bool ProcessBinaryExpression(BinaryExpression binaryExpression)
+        private bool ProcessBinaryExpression(
+            BinaryExpression binaryExpression)
         {
-            object? left = binaryExpression.Left switch
+            Log($"Evaluating binary expression: {binaryExpression.Left} {binaryExpression.Operator} {binaryExpression.Right}");
+            // Logical AND
+            if (binaryExpression.Operator == "&&" ||
+                binaryExpression.Operator.Equals(
+                    "and", StringComparison.OrdinalIgnoreCase))
             {
-                VariableExpression varExpr => ProcessVariableExpression(varExpr),
-                LiteralExpression litExpr => litExpr.Value,
-                _ => null
-            };
+                return EvaluateCondition(binaryExpression.Left) &&
+                       EvaluateCondition(binaryExpression.Right);
+            }
 
-            object? right = binaryExpression.Right switch
+            // Logical OR
+            if (binaryExpression.Operator == "||" ||
+                binaryExpression.Operator.Equals(
+                    "or", StringComparison.OrdinalIgnoreCase))
             {
-                VariableExpression varExpr => ProcessVariableExpression(varExpr),
-                LiteralExpression litExpr => litExpr.Value,
-                _ => null
-            };
+                return EvaluateCondition(binaryExpression.Left) ||
+                       EvaluateCondition(binaryExpression.Right);
+            }
+
+            object? left = EvaluateExpression(
+                binaryExpression.Left);
+
+            object? right = EvaluateExpression(
+                binaryExpression.Right);
 
             switch (binaryExpression.Operator)
             {
@@ -203,36 +420,85 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                 case "!=":
                     return !Equals(left, right);
+
                 case ">":
-                    var leftNumgtr = (double)left;
-                    var rightNumgtr = (double)right;
-                    return leftNumgtr > rightNumgtr;
+                    return ConvertToDouble(left) >
+                           ConvertToDouble(right);
+
                 case "<":
-                    var leftNumlsn = (double)left;
-                    var rightNumlsn = (double)right;
-                    return leftNumlsn < rightNumlsn;
+                    return ConvertToDouble(left) <
+                           ConvertToDouble(right);
+
                 case "<=":
-                    var leftNumlsne = (double)left;
-                    var rightNumlsne = (double)right;
-                    return leftNumlsne <= rightNumlsne;
+                    return ConvertToDouble(left) <=
+                           ConvertToDouble(right);
+
                 case ">=":
-                    var leftNumgte = (double)left;
-                    var rightNumgte = (double)right;
-                    return leftNumgte >= rightNumgte;
+                    return ConvertToDouble(left) >=
+                           ConvertToDouble(right);
+
                 default:
+                    OnError(
+                        $"Unsupported operator '{binaryExpression.Operator}'.");
+
                     return false;
             }
         }
 
-        private object? ProcessVariableExpression(VariableExpression variableExpression)
+        private double ConvertToDouble(object? value)
         {
-            var lexVar = this.variables.GetVariableByName(variableExpression.Name);
-            return lexVar?.Value;
+            if (value == null)
+                throw new InvalidOperationException(
+                    "Cannot compare a null value numerically.");
+
+            try
+            {
+                return Convert.ToDouble(
+                    value,
+                    CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                OnError(
+                    $"Cannot convert '{value}' to a number for comparison.");
+
+                return 0;
+            }
+        }
+
+        // ==========================================
+        // VARIABLE LOOKUP
+        // ==========================================
+
+        private object? ProcessVariableExpression(
+            VariableExpression variableExpression)
+        {
+            var lexVar = variables.GetVariableByName(
+                variableExpression.Name);
+
+            if (lexVar == null)
+            {
+                OnError(
+                    $"Variable '{variableExpression.Name}' has not been declared.");
+
+                return null;
+            }
+            Log($"Processing variable expression: {variableExpression.Name} {lexVar.Value}");
+            return lexVar.Value;
+        }
+
+        // ==========================================
+        // LOGGING
+        // ==========================================
+
+        private void Log(string message)
+        {
+            log.LogInformation($"[{scriptName}] {message}");
         }
 
         public List<string> GetLogs()
         {
-            return this.functionService.GetLog();
+            return functionService.GetLog();
         }
     }
 }

@@ -144,7 +144,10 @@ namespace Cubase.Macro.Services.WebSockets
 
         static WebSocketMidiCommandMessage RunMidiCommand(CubaseKeyCommand cubaseKeyCommand)
         {
-            Log?.Information($"Received Midi Command {cubaseKeyCommand.Name}");
+            if (cubaseKeyCommand.Name != "ChannelChange")
+            {
+                Log?.Information($"Received Midi Command {cubaseKeyCommand.Name}");
+            }
             string error = string.Empty;
             if (MidiService.SendMidiMessage(cubaseKeyCommand, (err) =>
             {

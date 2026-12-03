@@ -13,6 +13,7 @@ using Cubase.Macro.Forms.Scripts;
 using Cubase.Macro.Services;
 using Cubase.Macro.Services.Config;
 using Cubase.Macro.Services.Keyboard;
+using Cubase.Macro.Services.MacroContext;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.Plugins;
 using Cubase.Macro.Services.Scripts.MainService;
@@ -57,6 +58,8 @@ namespace Cubase.Macro
 
         private readonly IScriptService scriptService;
 
+        private readonly IMacroContextService macroContextService;
+
         private readonly IMidiService midiService;
 
         private readonly IPLuginManagerService pluginManagerService;
@@ -76,6 +79,7 @@ namespace Cubase.Macro
                         IMidiService midiService,
                         ISysExService sysExService,
                         IScriptService scriptService,
+                        IMacroContextService macroContextService,
                         ILogger<MainForm> log,
                         IServiceProvider serviceProvider)
         {
@@ -88,6 +92,7 @@ namespace Cubase.Macro
             this.midiService = midiService;
             this.windowService = windowService;
             this.pluginManagerService = pluginManagerService;
+            this.macroContextService = macroContextService;
             this.logger = log;
             this.mainMenuControl.Logger = this.Log;
             this.mainMenuControl.MainForm = this;
@@ -104,11 +109,18 @@ namespace Cubase.Macro
                 { CubaseMacroConstants.SysEx, this.RunSysexMacro },
                 { CubaseMacroConstants.Script, this.RunMidiScript }
             };
+            this.midiService.OnReadyReceived = () =>
+            {
+                if (this.configurationService.Configuration.StartTransportMonitoring)
+                {
+                    this.midiService.StartTransportMonitoring();
+                }
+            };
         }
 
         private void HookTransportMonitoring(bool monitoringState)
         {
-            // this.mainMenuControl.SetTransportMonitorState(monitoringState);
+            this.mainMenuControl.SetTransportMonitorState(monitoringState);
         }
 
         private void HookMouseMove(Control baseControl)
@@ -192,51 +204,57 @@ namespace Cubase.Macro
             this.windowService.BringCubaseToFront();
         }
 
-        private void MacroClicked(CubaseMacro macro, MacroButton macroButton)
+        private void MacroClicked(CubaseMacro macro, MacroButton macroButton, MouseButtons mouseButtons)
         {
-            if (macro.MacroType == CubaseMacroType.KeyCommand)
+            if (mouseButtons == MouseButtons.Left)
             {
-                if (macro.ButtonType == CubaseMacroButtonType.Toggle)
+                if (macro.MacroType == CubaseMacroType.KeyCommand)
                 {
-                    if (macro.ToggleState != CubaseMacroToggleState.On)
+                    if (macro.ButtonType == CubaseMacroButtonType.Toggle)
                     {
-                        macro.ToggleState = CubaseMacroToggleState.On;
-                        macroButton.SetBlockCursor();
-                        RefreshWindow();
-                        RunMacro(macro.ToggleOnKeys, macro, macroButton);
+                        if (macro.ToggleState != CubaseMacroToggleState.On)
+                        {
+                            macro.ToggleState = CubaseMacroToggleState.On;
+                            macroButton.SetBlockCursor();
+                            RefreshWindow();
+                            RunMacro(macro.ToggleOnKeys, macro, macroButton);
+                        }
+                        else
+                        {
+                            macro.ToggleState = CubaseMacroToggleState.Off;
+                            macroButton.SetBlockCursor();
+                            RefreshWindow();
+                            RunMacro(macro.ToggleOffKeys, macro, macroButton);
+                        }
                     }
                     else
                     {
-                        macro.ToggleState = CubaseMacroToggleState.Off;
                         macroButton.SetBlockCursor();
+                        macroButton.SetScriptNonToggleStateExecutionColourAndText();
                         RefreshWindow();
-                        RunMacro(macro.ToggleOffKeys, macro, macroButton);
+                        RunMacro(macro.ToggleOnKeys, macro, macroButton);
                     }
+                    macroButton.SetDefaultCursor();
+                    macroButton.SetColoursAndTitle();
+                    this.Invalidate();
+                    this.windowService.BringCubaseToFront();
                 }
-                else
+                else if (macro.MacroType == CubaseMacroType.Menu)
                 {
-                    macroButton.SetBlockCursor();
-                    macroButton.SetScriptNonToggleStateExecutionColourAndText();
-                    RefreshWindow();
-                    RunMacro(macro.ToggleOnKeys, macro, macroButton);
+                    if (macro.ToggleOnKeys.Count > 0)
+                    {
+                        macroButton.SetBlockCursor();
+                        RunMacro(macro.ToggleOnKeys, macro, macroButton);
+                    }
+                    this.mainMenuControl.InitialiseMain(macro, MacroClicked, this.OnBackClicked, this, this.configurationService, this.pluginManagerService);
+                    macroButton.SetDefaultCursor();
+                    this.windowService.BringCubaseToFront();
                 }
-                macroButton.SetDefaultCursor();
-                macroButton.SetColoursAndTitle();
-                this.Invalidate();
-                this.windowService.BringCubaseToFront();
             }
-            else if (macro.MacroType == CubaseMacroType.Menu)
+            else // must be right click - so show context menu
             {
-                if (macro.ToggleOnKeys.Count > 0)
-                {
-                    macroButton.SetBlockCursor();
-                    RunMacro(macro.ToggleOnKeys, macro, macroButton);
-                }
-                this.mainMenuControl.InitialiseMain(macro, MacroClicked, this.OnBackClicked, this, this.configurationService, this.pluginManagerService);
-                macroButton.SetDefaultCursor();
-                this.windowService.BringCubaseToFront();
+                this.macroContextService.ShowContextMenu(macro, macroButton);
             }
-
             static void RefreshWindow()
             {
                 Application.DoEvents();
@@ -247,7 +265,10 @@ namespace Cubase.Macro
         {
             if (startStop)
             {
-                this.midiService.StartTransportMonitoring();
+                if (!this.midiService.MonitoringTransport)
+                {
+                    this.midiService.StartTransportMonitoring();
+                }
             }
             else
             {

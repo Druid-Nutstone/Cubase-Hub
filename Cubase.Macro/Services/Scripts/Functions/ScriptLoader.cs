@@ -32,35 +32,38 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     Name = scriptInfo.Name,
                     Description = scriptInfo.Description,
                     ScriptPath = scriptFile.FullPath,
-                    LastModified = scriptFile.LastModified
+                    LastModified = scriptFile.LastModified,
+                    Parameters = scriptInfo.Parameters
                 });
             }
             return scriptCollection;
         }
 
-        public List<Statement>? LoadScriptFromFile(string fileName, Action<string> onError, Action<string> onProgress)
+        public List<Statement>? LoadScriptFromFile(string fileName, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation)
         {
             if (!File.Exists(fileName))
             {
+                scriptInformation = null;
                 onError($"Script file {fileName} does not exist");
                 return null;
             }
             var scriptText = File.ReadAllText(fileName);
-            return this.LoadScriptFromText(scriptText, onError, onProgress);
+            return this.LoadScriptFromText(scriptText, onError, onProgress, out scriptInformation);
         }
 
-        public List<Statement>? LoadScriptFromScriptName(string scriptName, Action<string> onError, Action<string> onProgress)
+        public List<Statement>? LoadScriptFromScriptName(string scriptName, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation)
         {
             var knownScripts = this.GetScripts();
             var script = knownScripts.FirstOrDefault(x => x.Name.Equals(scriptName, StringComparison.OrdinalIgnoreCase));
             if (script != null)
             {
-                return this.LoadScriptFromFile(script.ScriptPath, onError, onProgress);
+                return this.LoadScriptFromFile(script.ScriptPath, onError, onProgress, out scriptInformation);
             }
+            scriptInformation = null;
             return null;
         }
 
-        public List<Statement> LoadScriptFromText(string scriptText, Action<string> onError, Action<string> onProgress)
+        public List<Statement> LoadScriptFromText(string scriptText, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation)
         {
             var lexParser = new LexParser();
             onProgress("Converting Script text to tokens");
@@ -69,12 +72,20 @@ namespace Cubase.Macro.Services.Scripts.Functions
             try
             {
                 onProgress("Parsing Text and Running Script");
-                var statements = macroParser.Parse();
-                return statements;
+                var metaAndStatements = macroParser.ParseScriptMetaData();
+
+                scriptInformation = new ScriptInfo()
+                {
+                    Name = metaAndStatements.Name,
+                    Description = metaAndStatements.Description,
+                    Parameters = metaAndStatements.Parameters
+                };
+                return metaAndStatements.Statements;
             }
             catch (Exception ex)
             {
                 onError(ex.Message);
+                scriptInformation = null;
                 return null;
             }
         }
@@ -94,7 +105,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 Name = scriptInfo.Name,
                 Description = scriptInfo.Description,
                 ScriptPath = fileName,
-                LastModified = lastModified
+                LastModified = lastModified,
+                Parameters = scriptInfo.Parameters
             };
         }
     }

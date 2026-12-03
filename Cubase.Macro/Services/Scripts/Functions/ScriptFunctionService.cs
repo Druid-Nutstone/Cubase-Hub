@@ -263,7 +263,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 variable.Value = lexVariable.Value;
                 variable.ValueType = lexVariable.ValueType;
             }
-            return true;
+            return variable.Value;
         }
 
         [CubaseScriptMethod("GetTransport", "Gets the status of a transport button (true/false) (Play, Stop, PunchIn, PunchOut etc)", "var buttonState = GetTransport(\"Play\")")]
@@ -430,12 +430,12 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 return false;
             }
             AddLog($"Calling script {scriptParameters.First()}", "CallScript");
-            var statements = this.scriptLoader.LoadScriptFromScriptName(scriptParameters.First(), OnError, (dummy) => { });
+            var statements = this.scriptLoader.LoadScriptFromScriptName(scriptParameters.First(), OnError, (dummy) => { }, out ScriptInfo? scriptInfo);
             if (statements != null)
             {
                 // not sure if this will work because i am calling it recursively !
                 var scriptinterpreter = this.serviceProvider.GetService<IMacroIntepreter>();
-                return scriptinterpreter?.ProcessStatements(statements, OnError, (dummy) => { });
+                return scriptinterpreter?.ProcessStatements(statements, OnError, (dummy) => { }, scriptInfo);
             }
             return false;
         }

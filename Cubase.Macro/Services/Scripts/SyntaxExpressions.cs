@@ -43,6 +43,17 @@
         public Expression Expression { get; set; }
     }
 
+    public class FunctionDeclaration : Statement
+    {
+        public string Name { get; set; }
+        public List<Statement> BodyStatements { get; set; } = new();
+    }
+
+    public class ReturnStatement : Statement
+    {
+        public Expression? Value { get; set; }
+    }
+
     public class WhileStatement : Statement
     {
         public Expression Condition { get; set; }
@@ -78,6 +89,21 @@
         public string Operator { get; set; }
 
         public Expression Right { get; set; }
+    }
+
+    public class MacroFunction
+    {
+        public string Name { get; set; }
+        public List<Statement> BodyStatements { get; set; } = new();
+    }
+
+    public class ExecutionResult
+    {
+        public bool ShouldReturn { get; set; }
+
+        public bool ShouldExit { get; set; }
+
+        public object? ReturnValue { get; set; }
     }
 
 }

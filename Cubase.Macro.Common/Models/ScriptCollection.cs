@@ -10,8 +10,17 @@
 
         public string Description { get; set; }
 
+        public List<ScriptMetaDataParameter> Parameters { get; set; } = new();
+
         public string ScriptPath { get; set; }
 
         public DateTime LastModified { get; set; }
+
+    }
+
+    public class ScriptMetaDataParameter
+    {
+        public string Name { get; set; }
+        public object? Value { get; set; } = null;
     }
 }

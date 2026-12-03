@@ -28,7 +28,7 @@ namespace Cubase.Macro.Forms.Main
 
         private MenuCommonControl menuCommonControl;
 
-        private Action<CubaseMacro, MacroButton> onMacroClicked;
+        private Action<CubaseMacro, MacroButton, MouseButtons> onMacroClicked;
 
         private Action<CubaseMacro, PictureButton> onBack;
 
@@ -37,6 +37,8 @@ namespace Cubase.Macro.Forms.Main
         private IConfigurationService configurationService;
 
         private IPLuginManagerService pluginManagerService;
+
+        private DropDownToggleItemCollection actionCollection;
 
         public MainMenuControl()
         {
@@ -104,6 +106,11 @@ namespace Cubase.Macro.Forms.Main
                 this.SetAndSavePanelHeight();
             }
 
+        }
+
+        public void SetTransportMonitorState(bool monitoringState)
+        {
+            this.Actions.ToggleButtonState("Transport");
         }
 
         private void SetAndSavePanelHeight()
@@ -192,7 +199,7 @@ namespace Cubase.Macro.Forms.Main
         }
 
         public void InitialiseMain(CubaseMacro menu,
-                                   Action<CubaseMacro, MacroButton> onMacroClicked,
+                                   Action<CubaseMacro, MacroButton, MouseButtons> onMacroClicked,
                                    Action<CubaseMacro, PictureButton> onBack,
                                    MainForm mainForm,
                                    IConfigurationService configurationService,
@@ -214,7 +221,7 @@ namespace Cubase.Macro.Forms.Main
 
         private void InitialiseActions()
         {
-            var actionCollection = new DropDownToggleItemCollection();
+            this.actionCollection = new DropDownToggleItemCollection();
             actionCollection.AddToggleButton("Configuration", "⚙️", (isActive) =>
             {
                 this.mainForm.OpenSettings();
@@ -258,7 +265,7 @@ namespace Cubase.Macro.Forms.Main
             this.Actions.Initialise(actionCollection);
         }
 
-        public void InitialiseCommon(List<CubaseMacro> macros, Action<CubaseMacro, MacroButton> onMacroClicked)
+        public void InitialiseCommon(List<CubaseMacro> macros, Action<CubaseMacro, MacroButton, MouseButtons> onMacroClicked)
         {
             menuCommonControl.ClearMacros();
             foreach (var macro in macros)

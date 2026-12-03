@@ -4,7 +4,7 @@ namespace Cubase.Macro.Forms.Main.Buttons
 {
     public class MacroCommonButton : MacroButton
     {
-        private Action<CubaseMacro, MacroButton> OnMacroClicked;
+        private Action<CubaseMacro, MacroButton, MouseButtons> OnMacroClicked;
 
         private CubaseMacro Macro;
 
@@ -12,7 +12,7 @@ namespace Cubase.Macro.Forms.Main.Buttons
 
         private Color[] borderColours = new Color[] { Color.DarkGreen, Color.White };
 
-        public MacroCommonButton(CubaseMacro macro, Action<CubaseMacro, MacroButton> OnMacroClicked) : base(macro, OnMacroClicked)
+        public MacroCommonButton(CubaseMacro macro, Action<CubaseMacro, MacroButton, MouseButtons> OnMacroClicked) : base(macro, OnMacroClicked)
         {
             this.Macro = macro;
             this.OnMacroClicked = OnMacroClicked;

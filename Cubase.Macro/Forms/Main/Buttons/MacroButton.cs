@@ -5,7 +5,7 @@ namespace Cubase.Macro.Forms.Main.Buttons
 {
     public class MacroButton : Button
     {
-        private Action<CubaseMacro, MacroButton> OnMacroClicked;
+        private Action<CubaseMacro, MacroButton, MouseButtons> OnMacroClicked;
 
         private CubaseMacro Macro;
 
@@ -13,7 +13,7 @@ namespace Cubase.Macro.Forms.Main.Buttons
 
         private Color[] borderColours = new Color[] { Color.DarkGreen, Color.White };
 
-        public MacroButton(CubaseMacro macro, Action<CubaseMacro, MacroButton> OnMacroClicked) : base()
+        public MacroButton(CubaseMacro macro, Action<CubaseMacro, MacroButton, MouseButtons> OnMacroClicked) : base()
         {
             this.Macro = macro;
             this.OnMacroClicked = OnMacroClicked;
@@ -26,12 +26,14 @@ namespace Cubase.Macro.Forms.Main.Buttons
             this.FlatAppearance.BorderSize = 1;
         }
 
-        protected override void OnClick(EventArgs e)
+
+        protected override void OnMouseDown(MouseEventArgs mevent)
         {
-            base.OnClick(e);
-            this.OnMacroClicked?.Invoke(this.Macro, this);
+            base.OnMouseDown(mevent);
+            this.OnMacroClicked?.Invoke(this.Macro, this, mevent.Button);
             this.FlatStyle = FlatStyle.Flat;
         }
+
 
         public void SetBlockCursor()
         {

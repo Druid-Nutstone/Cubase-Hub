@@ -39,7 +39,7 @@ namespace Cubase.Macro.Forms.Main.Menus
             }
         }
 
-        public void AddMacro(CubaseMacro macro, Action<CubaseMacro, MacroButton> onMacroClicked)
+        public void AddMacro(CubaseMacro macro, Action<CubaseMacro, MacroButton, MouseButtons> onMacroClicked)
         {
             var button = new MacroCommonButton(macro, onMacroClicked);
 

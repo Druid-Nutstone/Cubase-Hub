@@ -21,6 +21,7 @@ using Cubase.Macro.Services.ConditionalMacros;
 using Cubase.Macro.Services.ConditionalMacros.Transport;
 using Cubase.Macro.Services.Config;
 using Cubase.Macro.Services.Keyboard;
+using Cubase.Macro.Services.MacroContext;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.Plugins;
 using Cubase.Macro.Services.Scripts.Functions;
@@ -59,6 +60,7 @@ namespace Cubase.Macro.Registration
                         .AddTransient<IScriptService, ScriptService>()
                         .AddTransient<IScriptFunctionService, ScriptFunctionService>()
                         .AddTransient<IScriptLoader, ScriptLoader>()
+                        .AddTransient<IMacroContextService, MacroContextService>()
                         .AddTransient<IMacroIntepreter, MacroIntepreter>()
                         .AddSingleton<IScriptParameterService, ScriptParameterService>()
                         .AddTransient<CueForm>()

@@ -25,6 +25,8 @@ namespace Cubase.Macro.Models
 
         public WindowSettings? CueLevelLocation { get; set; } = null;
 
+        public bool StartTransportMonitoring { get; set; } = true;
+
         public int LyricFontSize { get; set; } = 12;
 
         public string LyricViewerFilePath { get; set; } = "C:\\Dev\\Cubase-Hub\\Cubase.Macro.Mobile\\bin\\Debug\\net10.0-windows10.0.19041.0\\win-x64\\Cubase.Macro.Mobile.exe";

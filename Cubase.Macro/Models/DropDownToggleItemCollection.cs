@@ -50,6 +50,24 @@
 
         public Color? InActiveTextColour { get; set; }
 
+        public void ToggleState()
+        {
+            if (this.OnClick != null)
+            {
+                var newState = this.OnClick.Invoke(true);
+                if (newState)
+                {
+                    this.ActiveBackColour = Color.Green;
+                    this.ActiveTextColour = Color.White;
+                }
+                else
+                {
+                    this.ActiveBackColour = Color.Gray;
+                    this.ActiveTextColour = Color.Black;
+                }
+            }
+        }
+
         public DropDownToggleItemCollection? SubItems { get; set; } = new DropDownToggleItemCollection();
 
 

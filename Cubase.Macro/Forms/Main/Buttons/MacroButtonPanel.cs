@@ -4,7 +4,7 @@ namespace Cubase.Macro.Forms.Main.Buttons
 {
     public class MacroButtonPanel : Panel
     {
-        public MacroButtonPanel(CubaseMacro macro, Action<CubaseMacro, MacroButton> OnMacroClicked) : base()
+        public MacroButtonPanel(CubaseMacro macro, Action<CubaseMacro, MacroButton, MouseButtons> OnMacroClicked) : base()
         {
 
             // apply theme now so buttons can override colour

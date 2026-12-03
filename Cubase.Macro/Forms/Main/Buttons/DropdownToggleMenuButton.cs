@@ -45,6 +45,17 @@ namespace Cubase.Macro.Forms.Main.Buttons
 
         public ContextMenuStrip Menu => _contextMenu;
 
+        public void ToggleButtonState(string buttonName)
+        {
+            var menuItem = _contextMenu.Items.OfType<DropDownButtonItem>()
+                                             .FirstOrDefault(x => x.MenuButton.ActiveText.Contains(buttonName, StringComparison.OrdinalIgnoreCase));
+            if (menuItem != null)
+            {
+                menuItem.isActive = !menuItem.isActive;
+                menuItem.Invalidate();
+            }
+        }
+
         public void Initialise(DropDownToggleItemCollection items)
         {
             this.buttons = items;

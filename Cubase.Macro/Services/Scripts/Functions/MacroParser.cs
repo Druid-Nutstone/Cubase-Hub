@@ -1,4 +1,6 @@
-﻿using Lex.Tokens;
+﻿
+using Cubase.Macro.Common.Models;
+using Lex.Tokens;
 using System.Globalization;
 
 namespace Cubase.Macro.Services.Scripts.Functions
@@ -69,8 +71,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
         private Exception Error(string message)
         {
             if (Current == null)
-                return new Exception(
-                    $"Line end: {message}");
+                return new Exception($"Line end: {message}");
 
             return new Exception(
                 $"Line {Current.Line}, Column {Current.Column}: {message}");
@@ -80,49 +81,115 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // PROGRAM & METADATA
         // ==========================================
 
-        public MacroScriptMetaData ParseScriptMetaData()
+        public MacroScriptMetaData ParseScriptMetaData(bool processStatements = true)
         {
             var script = new MacroScriptMetaData();
 
             while (Is("["))
             {
-                var (key, value) = ParseMetadataAttribute();
-                script.Metadata[key] = value;
+                Expect("[");
+
+                if (Current is not IdToken)
+                    throw Error("Expected metadata name.");
+
+                string key = Advance().Text;
+
+                Expect("(");
+
+                if (key.Equals("Parameter", StringComparison.OrdinalIgnoreCase))
+                {
+                    var parameter = ParseParameterMetadata();
+                    script.Parameters.Add(parameter);
+                }
+                else
+                {
+                    if (Current is not StringToken)
+                        throw Error($"Expected string value for metadata '{key}'.");
+
+                    string value = UnquoteStringToken(Advance().Text);
+
+                    script.Metadata[key] = value;
+                }
+
+                Expect(")");
+                Expect("]");
             }
 
-            while (Current != null)
+            if (processStatements)
             {
-                script.Statements.Add(ParseStatement());
+                while (Current != null)
+                {
+                    script.Statements.Add(ParseStatement());
+                }
             }
 
             return script;
         }
 
+
+
+        private ScriptMetaDataParameter ParseParameterMetadata()
+        {
+            if (Current is not StringToken)
+                throw Error("Expected parameter name.");
+
+            string name = UnquoteStringToken(Advance().Text);
+
+            Expect(",");
+
+            object? value = ParseMetadataValue();
+
+            return new ScriptMetaDataParameter
+            {
+                Name = name,
+                Value = value
+            };
+        }
+
+        private object? ParseMetadataValue()
+        {
+            if (Current == null)
+                throw Error("Expected parameter value.");
+
+            // String
+            if (Current is StringToken)
+            {
+                return UnquoteStringToken(Advance().Text);
+            }
+
+            // Number
+            if (Current is NumberToken)
+            {
+                string raw = Advance().Text;
+
+                if (int.TryParse(raw, NumberStyles.Integer,
+                    CultureInfo.InvariantCulture, out int intValue))
+                    return intValue;
+
+                if (double.TryParse(raw, NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out double doubleValue))
+                    return doubleValue;
+
+                throw Error($"Invalid numeric parameter value '{raw}'.");
+            }
+
+            // Boolean / null
+            if (Match("true"))
+                return true;
+
+            if (Match("false"))
+                return false;
+
+            if (Match("null"))
+                return null;
+
+            throw Error("Unsupported parameter value.");
+        }
+
+
         public List<Statement> Parse()
         {
             return ParseScriptMetaData().Statements;
-        }
-
-        private (string Key, string Value) ParseMetadataAttribute()
-        {
-            Expect("[");
-
-            if (Current is not IdToken)
-                throw Error("Expected metadata name.");
-
-            string key = Advance().Text;
-
-            Expect("(");
-
-            if (Current is not StringToken)
-                throw Error($"Expected string value for metadata '{key}'.");
-
-            string value = UnquoteStringToken(Advance().Text);
-
-            Expect(")");
-            Expect("]");
-
-            return (key, value);
         }
 
         private static string UnquoteStringToken(string raw)
@@ -140,33 +207,128 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // ==========================================
         // STATEMENTS
         // ==========================================
-
         private Statement ParseStatement()
         {
-            // Variable declaration
             if (Match("var"))
                 return ParseVariableDeclaration();
 
-            // Conditional
+            if (Match("function"))
+                return ParseFunctionDeclaration();
+
+            if (Match("return"))
+                return ParseReturnStatement();
+
+            // Exit the entire macro
+            if (Match("exit"))
+                return new ExitStatement();
+
             if (Match("if"))
                 return ParseIfStatement();
 
-            // While loop
             if (Match("while"))
                 return ParseWhileStatement();
 
-            // Assignment
             if (Current is IdToken && Peek()?.Text == "=")
                 return ParseAssignment();
 
-            // Function call / expression
             return new ExpressionStatement
             {
                 Expression = ParseExpression()
             };
         }
+        //private Statement ParseStatement()
+        //{
+        //    // Variable declaration
+        //    if (Match("var"))
+        //        return ParseVariableDeclaration();
 
+        //    // User-defined function declaration
+        //    if (Match("function"))
+        //        return ParseFunctionDeclaration();
+
+        //    // Return from a user-defined function
+        //    if (Match("return"))
+        //        return ParseReturnStatement();
+
+        //    // Conditional
+        //    if (Match("if"))
+        //        return ParseIfStatement();
+
+        //    // While loop
+        //    if (Match("while"))
+        //        return ParseWhileStatement();
+
+        //    // Assignment
+        //    if (Current is IdToken && Peek()?.Text == "=")
+        //        return ParseAssignment();
+
+        //    // Function call / expression
+        //    return new ExpressionStatement
+        //    {
+        //        Expression = ParseExpression()
+        //    };
+        //}
+
+        // ==========================================
+        // FUNCTION DECLARATIONS
+        // ==========================================
+
+        // function FunctionName()
+        //     ...
+        // end function
+
+        private FunctionDeclaration ParseFunctionDeclaration()
+        {
+            if (Current is not IdToken nameToken)
+                throw Error("Expected function name.");
+
+            string functionName = Advance().Text;
+
+            // Currently supports parameterless functions
+            Expect("(");
+            Expect(")");
+
+            var function = new FunctionDeclaration
+            {
+                Name = functionName
+            };
+
+            // Parse function body until "end function"
+            while (Current != null && !IsEndFunction())
+            {
+                function.BodyStatements?.Add(ParseStatement());
+            }
+
+            if (Current == null)
+                throw Error(
+                    $"Function '{functionName}' is missing 'end function'.");
+
+            Expect("end");
+            Expect("function");
+
+            return function;
+        }
+
+        private ReturnStatement ParseReturnStatement()
+        {
+            return new ReturnStatement
+            {
+                Value = ParseExpression()
+            };
+        }
+
+        private bool IsEndFunction()
+        {
+            return Is("end") &&
+                   Peek()?.Text.Equals(
+                       "function",
+                       StringComparison.OrdinalIgnoreCase) == true;
+        }
+
+        // ==========================================
         // WHILE ... END WHILE (or END)
+        // ==========================================
+
         private WhileStatement ParseWhileStatement()
         {
             var statement = new WhileStatement
@@ -257,11 +419,97 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // EXPRESSIONS
         // ==========================================
 
+        //private Expression ParseExpression()
+        //{
+        //    Expression left = ParsePrimary();
+
+        //    // Comparisons
+        //    if (Current is OperatorToken &&
+        //        IsComparisonOperator(Current.Text))
+        //    {
+        //        string op = Advance().Text;
+
+        //        Expression right = ParsePrimary();
+
+        //        return new BinaryExpression
+        //        {
+        //            Left = left,
+        //            Operator = op,
+        //            Right = right
+        //        };
+        //    }
+
+        //    return left;
+        //}
+
+
+        // ==========================================
+        // EXPRESSIONS
+        // ==========================================
+
         private Expression ParseExpression()
+        {
+            return ParseOrExpression();
+        }
+
+        // ==========================================
+        // LOGICAL OR
+        // ==========================================
+
+        private Expression ParseOrExpression()
+        {
+            Expression left = ParseAndExpression();
+
+            while (Is("or") || Is("||"))
+            {
+                string op = Advance().Text;
+
+                Expression right = ParseAndExpression();
+
+                left = new BinaryExpression
+                {
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        // ==========================================
+        // LOGICAL AND
+        // ==========================================
+
+        private Expression ParseAndExpression()
+        {
+            Expression left = ParseComparisonExpression();
+
+            while (Is("and") || Is("&&"))
+            {
+                string op = Advance().Text;
+
+                Expression right = ParseComparisonExpression();
+
+                left = new BinaryExpression
+                {
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        // ==========================================
+        // COMPARISONS
+        // ==========================================
+
+        private Expression ParseComparisonExpression()
         {
             Expression left = ParsePrimary();
 
-            // Comparisons
             if (Current is OperatorToken &&
                 IsComparisonOperator(Current.Text))
             {
@@ -289,6 +537,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                    op == ">=" ||
                    op == "<=";
         }
+
 
         private Expression ParsePrimary()
         {

@@ -57,12 +57,12 @@ namespace Cubase.Macro.Services.Scripts.MainService
             {
                 return false;
             }
-            var statements = this.scriptLoader.LoadScriptFromText(text, onError, onProgress);
+            var statements = this.scriptLoader.LoadScriptFromText(text, onError, onProgress, out ScriptInfo? scriptInfo);
             if (statements != null)
             {
                 try
                 {
-                    this.intepreter.ProcessStatements(statements, onError, onProgress);
+                    this.intepreter.ProcessStatements(statements, onError, onProgress, scriptInfo);
                     return true;
                 }
                 catch (Exception ex)
@@ -140,13 +140,13 @@ namespace Cubase.Macro.Services.Scripts.MainService
 
         public bool RunScriptFromFileName(string fileName, Action<string> onError, Action<string> onProgress)
         {
-            var statements = this.scriptLoader.LoadScriptFromFile(fileName, onError, onProgress);
+            var statements = this.scriptLoader.LoadScriptFromFile(fileName, onError, onProgress, out ScriptInfo? scriptInfo);
 
             if (statements != null)
             {
                 try
                 {
-                    this.intepreter.ProcessStatements(statements, onError, onProgress);
+                    this.intepreter.ProcessStatements(statements, onError, onProgress, scriptInfo);
                     return true;
                 }
                 catch (Exception ex)
