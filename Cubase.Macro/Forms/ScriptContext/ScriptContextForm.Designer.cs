@@ -34,7 +34,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(442, 183);
+            ClientSize = new Size(505, 183);
             Name = "ScriptContextForm";
             Text = "ScriptContextForm";
             ResumeLayout(false);

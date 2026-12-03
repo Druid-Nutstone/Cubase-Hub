@@ -21,14 +21,6 @@ namespace Cubase.Macro.Forms.ScriptContext
             this.Controls.Add(scriptContextControl);
         }
 
-        protected override void OnKeyPress(KeyPressEventArgs e)
-        {
-            base.OnKeyPress(e);
-            if (e.KeyChar == (char)Keys.Escape)
-            {
-                this.Close();
-            }
-            ;
-        }
+
     }
 }

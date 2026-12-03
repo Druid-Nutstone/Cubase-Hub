@@ -8,7 +8,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 {
     public class MacroIntepreter : IMacroIntepreter
     {
-        private const int MaxLoopIterations = 100_000;
+        private const int MaxLoopIterations = 1000;
 
         private LexVariableCollection variables = new LexVariableCollection();
 
@@ -56,8 +56,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             this.scriptName = scriptInfo?.Name ?? "Unnamed Script";
 
             var success = true;
-
-            this.functionService.ClearLogs();
 
             this.variables = new LexVariableCollection();
 
@@ -256,6 +254,13 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     break;
                 }
 
+                if (whileStatement.BodyStatements.Count < 1)
+                {
+                    OnError(
+                        "While loop has no body statements to execute.");
+                    break;
+                }
+
                 var result = ProcessStatementList(whileStatement.BodyStatements);
 
                 if (result.ShouldReturn || result.ShouldExit)
@@ -288,6 +293,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                 BinaryExpression binary =>
                     ProcessBinaryExpression(binary),
+
+                UnaryExpression unary =>
+                    ProcessUnaryExpression(unary),
 
                 _ => null
             };
@@ -385,63 +393,194 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // BINARY EXPRESSIONS
         // ==========================================
 
-        private bool ProcessBinaryExpression(
-            BinaryExpression binaryExpression)
+        private object? ProcessBinaryExpression(BinaryExpression binaryExpression)
         {
             Log($"Evaluating binary expression: {binaryExpression.Left} {binaryExpression.Operator} {binaryExpression.Right}");
-            // Logical AND
-            if (binaryExpression.Operator == "&&" ||
-                binaryExpression.Operator.Equals(
-                    "and", StringComparison.OrdinalIgnoreCase))
+
+            string op = binaryExpression.Operator.ToLowerInvariant();
+
+            // Logical AND (short circuit)
+            if (op == "&&" || op == "and")
             {
                 return EvaluateCondition(binaryExpression.Left) &&
                        EvaluateCondition(binaryExpression.Right);
             }
 
-            // Logical OR
-            if (binaryExpression.Operator == "||" ||
-                binaryExpression.Operator.Equals(
-                    "or", StringComparison.OrdinalIgnoreCase))
+            // Logical OR (short circuit)
+            if (op == "||" || op == "or")
             {
                 return EvaluateCondition(binaryExpression.Left) ||
                        EvaluateCondition(binaryExpression.Right);
             }
 
-            object? left = EvaluateExpression(
-                binaryExpression.Left);
+            object? left = EvaluateExpression(binaryExpression.Left);
+            object? right = EvaluateExpression(binaryExpression.Right);
 
-            object? right = EvaluateExpression(
-                binaryExpression.Right);
-
-            switch (binaryExpression.Operator)
+            switch (op)
             {
+                // Arithmetic
+                case "+":
+                    return ConvertToDouble(left) + ConvertToDouble(right);
+
+                case "-":
+                    return ConvertToDouble(left) - ConvertToDouble(right);
+
+                case "*":
+                    return ConvertToDouble(left) * ConvertToDouble(right);
+
+                case "/":
+                    {
+                        double divisor = ConvertToDouble(right);
+
+                        if (divisor == 0)
+                        {
+                            OnError("Division by zero is not allowed.");
+                            return null;
+                        }
+
+                        return ConvertToDouble(left) / divisor;
+                    }
+
+                case "%":
+                    {
+                        double divisor = ConvertToDouble(right);
+
+                        if (divisor == 0)
+                        {
+                            OnError("Division by zero is not allowed.");
+                            return null;
+                        }
+
+                        return ConvertToDouble(left) % divisor;
+                    }
+
+                // Comparisons
                 case "==":
-                    return Equals(left, right);
+                    return AreEqual(left, right);
 
                 case "!=":
-                    return !Equals(left, right);
+                    return !AreEqual(left, right);
 
                 case ">":
-                    return ConvertToDouble(left) >
-                           ConvertToDouble(right);
+                    return ConvertToDouble(left) > ConvertToDouble(right);
 
                 case "<":
-                    return ConvertToDouble(left) <
-                           ConvertToDouble(right);
+                    return ConvertToDouble(left) < ConvertToDouble(right);
 
                 case "<=":
-                    return ConvertToDouble(left) <=
-                           ConvertToDouble(right);
+                    return ConvertToDouble(left) <= ConvertToDouble(right);
 
                 case ">=":
-                    return ConvertToDouble(left) >=
-                           ConvertToDouble(right);
+                    return ConvertToDouble(left) >= ConvertToDouble(right);
 
                 default:
-                    OnError(
-                        $"Unsupported operator '{binaryExpression.Operator}'.");
+                    OnError($"Unsupported operator '{binaryExpression.Operator}'.");
+                    return null;
+            }
+        }
 
-                    return false;
+        //private bool ProcessBinaryExpression(BinaryExpression binaryExpression)
+        //{
+        //    Log($"Evaluating binary expression: {binaryExpression.Left} {binaryExpression.Operator} {binaryExpression.Right}");
+        //    // Logical AND
+        //    if (binaryExpression.Operator == "&&" ||
+        //        binaryExpression.Operator.Equals(
+        //            "and", StringComparison.OrdinalIgnoreCase))
+        //    {
+        //        return EvaluateCondition(binaryExpression.Left) &&
+        //               EvaluateCondition(binaryExpression.Right);
+        //    }
+
+        //    // Logical OR
+        //    if (binaryExpression.Operator == "||" ||
+        //        binaryExpression.Operator.Equals(
+        //            "or", StringComparison.OrdinalIgnoreCase))
+        //    {
+        //        return EvaluateCondition(binaryExpression.Left) ||
+        //               EvaluateCondition(binaryExpression.Right);
+        //    }
+
+        //    object? left = EvaluateExpression(
+        //        binaryExpression.Left);
+
+        //    object? right = EvaluateExpression(
+        //        binaryExpression.Right);
+
+        //    switch (binaryExpression.Operator)
+        //    {
+        //        case "==":
+        //            return Equals(left, right);
+
+        //        case "!=":
+        //            return !Equals(left, right);
+
+        //        case ">":
+        //            return ConvertToDouble(left) >
+        //                   ConvertToDouble(right);
+
+        //        case "<":
+        //            return ConvertToDouble(left) <
+        //                   ConvertToDouble(right);
+
+        //        case "<=":
+        //            return ConvertToDouble(left) <=
+        //                   ConvertToDouble(right);
+
+        //        case ">=":
+        //            return ConvertToDouble(left) >=
+        //                   ConvertToDouble(right);
+
+        //        default:
+        //            OnError(
+        //                $"Unsupported operator '{binaryExpression.Operator}'.");
+
+        //            return false;
+        //    }
+        //}
+        private bool AreEqual(object? left, object? right)
+        {
+            if (left == null || right == null)
+                return left == right;
+
+            if (IsNumeric(left) && IsNumeric(right))
+            {
+                return ConvertToDouble(left) == ConvertToDouble(right);
+            }
+
+            return Equals(left, right);
+        }
+
+        private static bool IsNumeric(object value)
+        {
+            return Type.GetTypeCode(value.GetType()) switch
+            {
+                TypeCode.Byte => true,
+                TypeCode.SByte => true,
+                TypeCode.Int16 => true,
+                TypeCode.UInt16 => true,
+                TypeCode.Int32 => true,
+                TypeCode.UInt32 => true,
+                TypeCode.Int64 => true,
+                TypeCode.UInt64 => true,
+                TypeCode.Single => true,
+                TypeCode.Double => true,
+                TypeCode.Decimal => true,
+                _ => false
+            };
+        }
+        private object? ProcessUnaryExpression(UnaryExpression expression)
+        {
+            var value = EvaluateExpression(expression.Operand);
+
+            switch (expression.Operator.ToLowerInvariant())
+            {
+                case "!":
+                case "not":
+                    return !IsTruthy(value);
+
+                default:
+                    OnError($"Unsupported unary operator '{expression.Operator}'.");
+                    return null;
             }
         }
 
@@ -487,6 +626,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return lexVar.Value;
         }
 
+
+
         // ==========================================
         // LOGGING
         // ==========================================
@@ -496,9 +637,5 @@ namespace Cubase.Macro.Services.Scripts.Functions
             log.LogInformation($"[{scriptName}] {message}");
         }
 
-        public List<string> GetLogs()
-        {
-            return functionService.GetLog();
-        }
     }
 }

@@ -59,7 +59,7 @@
             // 
             label2.AutoSize = true;
             label2.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            label2.Location = new Point(170, 7);
+            label2.Location = new Point(257, 7);
             label2.Name = "label2";
             label2.Size = new Size(47, 20);
             label2.TabIndex = 2;
@@ -69,7 +69,7 @@
             // 
             label3.AutoSize = true;
             label3.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            label3.Location = new Point(290, 7);
+            label3.Location = new Point(377, 7);
             label3.Name = "label3";
             label3.Size = new Size(49, 20);
             label3.TabIndex = 3;
@@ -78,7 +78,7 @@
             // ParameterScript
             // 
             ParameterScript.AutoSize = true;
-            ParameterScript.Location = new Point(290, 35);
+            ParameterScript.Location = new Point(377, 35);
             ParameterScript.Name = "ParameterScript";
             ParameterScript.Size = new Size(128, 20);
             ParameterScript.TabIndex = 4;
@@ -86,7 +86,7 @@
             // 
             // ScriptParameterValue
             // 
-            ScriptParameterValue.Location = new Point(170, 32);
+            ScriptParameterValue.Location = new Point(257, 32);
             ScriptParameterValue.Name = "ScriptParameterValue";
             ScriptParameterValue.Size = new Size(114, 28);
             ScriptParameterValue.TabIndex = 5;
@@ -102,7 +102,7 @@
             Controls.Add(ParameterName);
             Controls.Add(label1);
             Name = "ScriptContextParameterControl";
-            Size = new Size(477, 74);
+            Size = new Size(594, 74);
             ResumeLayout(false);
             PerformLayout();
         }

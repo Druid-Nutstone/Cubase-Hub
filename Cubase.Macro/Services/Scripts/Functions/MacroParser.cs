@@ -139,10 +139,15 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             object? value = ParseMetadataValue();
 
+            Advance();
+
+            object? isPersisted = ParseMetadataValue();
+
             return new ScriptMetaDataParameter
             {
                 Name = name,
-                Value = value
+                Value = value,
+                isPersisted = isPersisted is bool b && b
             };
         }
 
@@ -502,20 +507,68 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return left;
         }
 
+        private Expression ParseAdditiveExpression()
+        {
+            Expression left = ParseMultiplicativeExpression();
+
+            while (Current is OperatorToken &&
+                   (Current.Text == "+" || Current.Text == "-"))
+            {
+                string op = Advance().Text;
+
+                Expression right = ParseMultiplicativeExpression();
+
+                left = new BinaryExpression
+                {
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        private Expression ParseMultiplicativeExpression()
+        {
+            Expression left = ParseUnaryExpression();
+
+            while (Current is OperatorToken &&
+                   (Current.Text == "*" ||
+                    Current.Text == "/" ||
+                    Current.Text == "%"))
+            {
+                string op = Advance().Text;
+
+                Expression right = ParseUnaryExpression();
+
+                left = new BinaryExpression
+                {
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+
+
         // ==========================================
         // COMPARISONS
         // ==========================================
 
         private Expression ParseComparisonExpression()
         {
-            Expression left = ParsePrimary();
+            Expression left = ParseAdditiveExpression();
 
             if (Current is OperatorToken &&
                 IsComparisonOperator(Current.Text))
             {
                 string op = Advance().Text;
 
-                Expression right = ParsePrimary();
+                Expression right = ParseAdditiveExpression();
 
                 return new BinaryExpression
                 {
@@ -538,6 +591,28 @@ namespace Cubase.Macro.Services.Scripts.Functions
                    op == "<=";
         }
 
+        private Expression ParseUnaryExpression()
+        {
+            if (Match("!"))
+            {
+                return new UnaryExpression
+                {
+                    Operator = "!",
+                    Operand = ParseUnaryExpression()
+                };
+            }
+
+            if (Match("not"))
+            {
+                return new UnaryExpression
+                {
+                    Operator = "not",
+                    Operand = ParseUnaryExpression()
+                };
+            }
+
+            return ParsePrimary();
+        }
 
         private Expression ParsePrimary()
         {

@@ -3,6 +3,7 @@ using Cubase.Macro.Common.Models;
 using Cubase.Macro.Services.Scripts.Functions;
 using Cubase.Macro.Services.Scripts.MainService;
 using Microsoft.Extensions.DependencyInjection;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
@@ -139,6 +140,31 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         private Color FunctionColor { get; set; } = Color.Cyan;
         private Color KeywordColor { get; set; } = Color.Yellow;
 
+        private int indentSize = 4;
+
+        // ==========================================
+        // FORMATTING
+        // ==========================================
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int IndentSize
+        {
+            get => indentSize;
+            set => indentSize = Math.Max(1, value);
+        }
+
+        private static readonly Regex BlockOpenRegex = new(
+            @"^\s*(?:if\b.*\bthen\b\s*(?!.*\bend\s+if\b)|while\b|function\b)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex BlockDedenterRegex = new(
+            @"^\s*(?:else\b|end\s+(?:if|while|function)\b)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex BlockCloseRegex = new(
+            @"^\s*end\s+(?:if|while|function)\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         // ==========================================
         // CONSTRUCTOR
         // ==========================================
@@ -225,6 +251,59 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             // The TextChanged event will schedule colouring.
         }
 
+        public void FormatScript()
+        {
+            if (string.IsNullOrEmpty(this.Text))
+                return;
+
+            colorizeTimer.Stop();
+
+            int indentLevel = 0;
+            string indentUnit = new string(' ', IndentSize);
+            string[] lines = this.Lines;
+            var formattedLines = new List<string>(lines.Length);
+
+            foreach (string rawLine in lines)
+            {
+                string trimmed = rawLine.Trim();
+
+                if (string.IsNullOrEmpty(trimmed))
+                {
+                    formattedLines.Add(string.Empty);
+                    continue;
+                }
+
+                // Dedent closing/else keywords before placing the line.
+                int lineIndentLevel = indentLevel;
+                if (BlockDedenterRegex.IsMatch(trimmed))
+                {
+                    lineIndentLevel = Math.Max(0, indentLevel - 1);
+                }
+
+                string prefix = string.Concat(Enumerable.Repeat(indentUnit, lineIndentLevel));
+                formattedLines.Add(prefix + trimmed);
+
+                // Update depth for subsequent lines.
+                if (BlockCloseRegex.IsMatch(trimmed))
+                {
+                    indentLevel = Math.Max(0, indentLevel - 1);
+                }
+                else if (BlockOpenRegex.IsMatch(trimmed))
+                {
+                    indentLevel++;
+                }
+            }
+
+            string formattedText = string.Join(Environment.NewLine, formattedLines);
+
+            if (this.Text != formattedText)
+            {
+                this.Text = formattedText;
+            }
+
+            ColorizeText();
+        }
+
         // ==========================================
         // INITIALISE SCRIPT
         // ==========================================
@@ -234,7 +313,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.Text =
                 $"[Description(\"Description here\")]{Environment.NewLine}" +
                 $"[Name(\"Name of the script here\")]{Environment.NewLine}" +
-                $"\\\\ [Parameter(\"Parameter name\", true)]{Environment.NewLine}";
+                $"\\\\ Define parameter - Name, Value, IsPersisted (i.e this parameter is save to disk){Environment.NewLine}" +
+                $"\\\\ [Parameter(\"Parameter name\", true, false)]{Environment.NewLine}";
         }
 
         // ==========================================

@@ -6,7 +6,5 @@ namespace Cubase.Macro.Services.Scripts.Functions
     {
         bool ProcessStatements(List<Statement> statments, Action<string> onError, Action<string> onProgress, ScriptInfo? scriptInfo);
 
-        List<string> GetLogs();
-
     }
 }

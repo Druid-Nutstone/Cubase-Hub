@@ -42,7 +42,7 @@
             panel1.Dock = DockStyle.Top;
             panel1.Location = new Point(0, 0);
             panel1.Name = "panel1";
-            panel1.Size = new Size(438, 38);
+            panel1.Size = new Size(518, 38);
             panel1.TabIndex = 0;
             // 
             // MacroName
@@ -57,7 +57,7 @@
             // 
             // CloseButton
             // 
-            CloseButton.Location = new Point(400, 4);
+            CloseButton.Location = new Point(472, 4);
             CloseButton.Name = "CloseButton";
             CloseButton.Size = new Size(30, 30);
             CloseButton.TabIndex = 0;
@@ -70,7 +70,7 @@
             ParameterContentPanel.Dock = DockStyle.Fill;
             ParameterContentPanel.Location = new Point(0, 38);
             ParameterContentPanel.Name = "ParameterContentPanel";
-            ParameterContentPanel.Size = new Size(438, 192);
+            ParameterContentPanel.Size = new Size(518, 192);
             ParameterContentPanel.TabIndex = 1;
             // 
             // ScriptContextControl
@@ -80,7 +80,7 @@
             Controls.Add(ParameterContentPanel);
             Controls.Add(panel1);
             Name = "ScriptContextControl";
-            Size = new Size(438, 230);
+            Size = new Size(518, 230);
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
             ResumeLayout(false);

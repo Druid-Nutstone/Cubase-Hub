@@ -17,7 +17,7 @@ namespace Cubase.Macro.Forms.Configuration.KeySelector
             InitializeComponent();
         }
 
-        public KeyCommandSelectorForm(Action<CubaseKeyCommand> OnKeySelected)
+        public KeyCommandSelectorForm(Action<CubaseKeyCommand> OnKeySelected, string? catgegory = null)
         {
             InitializeComponent();
             SearchForText.TextChanged += SearchForText_TextChanged;
@@ -34,6 +34,10 @@ namespace Cubase.Macro.Forms.Configuration.KeySelector
                 this.Close();
             };
             this.ClearFilterButton.Click += ClearFilterButton_Click;
+            if (!string.IsNullOrEmpty(catgegory))
+            {
+                this.FilterBy.SelectedItem = catgegory;
+            }
         }
 
         private void ClearFilterButton_Click(object? sender, EventArgs e)

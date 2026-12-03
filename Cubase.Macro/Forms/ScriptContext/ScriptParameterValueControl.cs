@@ -23,6 +23,7 @@ namespace Cubase.Macro.Forms.ScriptContext
             this.parameter = parameter;
             this.scriptInfo = scriptInfo;
             this.scriptInfoAction = scriptInfoAction;
+
             if (parameter?.Value?.GetType() == typeof(bool))
             {
                 LoadBool();

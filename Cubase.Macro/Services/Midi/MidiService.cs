@@ -244,8 +244,10 @@ namespace Cubase.Macro.Services.Midi
             string payload =
                 Encoding.ASCII.GetString(content.Skip(separatorIndex + 1).ToArray());
 
-            logger.LogInformation("Received MIDI Command: {Command}", command);
-
+            if (command != "ChannelChange" && command != "TransportUpdate" && command != "LocationChanged")
+            {
+                logger.LogInformation("Received MIDI Command: {Command}", command);
+            }
             ProcessCommand(command, payload);
         }
 

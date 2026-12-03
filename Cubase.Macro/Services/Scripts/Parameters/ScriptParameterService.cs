@@ -6,14 +6,18 @@ namespace Cubase.Macro.Services.Scripts.Parameters
     {
         private LexVariableCollection variables = new LexVariableCollection();
 
-        public void AddParameter(string name, object value, string? scriptName = null)
+        public ScriptParameterService()
         {
+            this.variables = LexVariableCollection.Load();
+        }
 
+        public void AddParameter(string name, object value, bool IsPersisted = false, string? scriptName = null)
+        {
             var existingVar = this.variables.FirstOrDefault(v => v.Name == name);
             if (existingVar != null)
             {
                 existingVar.Value = value;
-                existingVar.ValueType = value.GetType();
+                existingVar.ValueType = value.GetType().ToString();
                 return;
             }
 
@@ -21,8 +25,9 @@ namespace Cubase.Macro.Services.Scripts.Parameters
             {
                 Name = name,
                 Value = value,
-                ValueType = value.GetType(),
-                ScriptName = scriptName
+                ValueType = value.GetType().ToString(),
+                ScriptName = scriptName,
+                IsPersisted = IsPersisted
             });
         }
 
@@ -32,7 +37,10 @@ namespace Cubase.Macro.Services.Scripts.Parameters
             {
                 foreach (var param in metaData.Parameters)
                 {
-                    this.AddParameter(param.Name, param.Value);
+                    if (!this.variables.HaveVariable(param.Name))
+                    {
+                        this.AddParameter(param.Name, param.Value, param.isPersisted);
+                    }
                 }
             }
 
@@ -48,6 +56,11 @@ namespace Cubase.Macro.Services.Scripts.Parameters
         public List<LexVariable>? GetScriptParameters(string scriptName)
         {
             return this.variables.GetVariablesByScriptName(scriptName);
+        }
+
+        public void Save()
+        {
+            this.variables.Save();
         }
     }
 }

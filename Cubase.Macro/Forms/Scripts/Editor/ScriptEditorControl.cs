@@ -53,9 +53,6 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                 this.OnError(ex.Message);
                 MessageBox.Show($"Script exception! {ex.Message}");
             }
-            var logs = this.scriptRunner.GetLog();
-
-
         }
 
         private void OnError(string errText)

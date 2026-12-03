@@ -91,6 +91,14 @@
         public Expression Right { get; set; }
     }
 
+    // Unary expression: !value, not value
+    public class UnaryExpression : Expression
+    {
+        public string Operator { get; set; }
+
+        public Expression Operand { get; set; }
+    }
+
     public class MacroFunction
     {
         public string Name { get; set; }

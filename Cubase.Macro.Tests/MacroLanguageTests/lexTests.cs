@@ -104,7 +104,6 @@
             {
                 Console.WriteLine(error);
             }, (p) => { });
-            var log = this.cLService.GetLog();
         }
 
         [TestMethod]
@@ -179,10 +178,6 @@
             {
                 Console.WriteLine(err);
             }, (progress) => { });
-            this.cLService.GetLog().ForEach((x) =>
-            {
-                Console.WriteLine(x);
-            });
         }
 
         [TestMethod]

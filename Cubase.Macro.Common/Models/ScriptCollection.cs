@@ -22,5 +22,7 @@
     {
         public string Name { get; set; }
         public object? Value { get; set; } = null;
+        public bool isPersisted { get; set; } = false;
     }
+
 }

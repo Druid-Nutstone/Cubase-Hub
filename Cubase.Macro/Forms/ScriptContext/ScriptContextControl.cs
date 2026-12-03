@@ -55,13 +55,27 @@ namespace Cubase.Macro.Forms.ScriptContext
         {
             foreach (var parameter in scriptInfo.Parameters)
             {
-                this.scriptParameterService?.AddParameter(parameter.Name, parameter.Value, scriptInfo.Name);
+                this.scriptParameterService?.AddParameter(parameter.Name, parameter.Value, parameter.isPersisted, scriptInfo.Name);
+                if (parameter.isPersisted)
+                {
+                    this.scriptParameterService.Save();
+                }
             }
         }
 
         private void CloseButton_Click(object? sender, EventArgs e)
         {
             this.scriptContextForm?.Close();
+        }
+
+        protected override void OnKeyPress(KeyPressEventArgs e)
+        {
+            base.OnKeyPress(e);
+            if (e.KeyChar == (char)Keys.Escape)
+            {
+                this.scriptContextForm?.Close();
+            }
+            ;
         }
     }
 }

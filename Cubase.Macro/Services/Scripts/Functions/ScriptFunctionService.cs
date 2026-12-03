@@ -3,6 +3,7 @@ using Cubase.Macro.Models;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.Scripts.Parameters;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Reflection;
 
@@ -26,19 +27,21 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private readonly IScriptParameterService scriptParameterService;
 
-        private CubaseKeyCommandCollection midiCommands;
+        private readonly ILogger<ScriptFunctionService> logger;
 
-        private List<string> internalLog = new List<string>();
+        private CubaseKeyCommandCollection midiCommands;
 
         private LexVariableCollection AllVariables;
 
         private int delayBetweenCommands = 100; // default to 100 milliseconds between each command or midi call
 
         public ScriptFunctionService(IMidiService midiService,
+                                     ILogger<ScriptFunctionService> logger,
                                      IScriptLoader scriptLoader,
                                      IScriptParameterService scriptParameterService,
                                      IServiceProvider serviceProvider)
         {
+            this.logger = logger;
             this.functions = new Dictionary<string, Func<FunctionCallExpression, LexVariable?, object>>()
             {
                 {"SetDelay", this.SetDelay  },
@@ -256,7 +259,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (lexVariable == null)
             {
                 variable.Value = false;
-                variable.ValueType = typeof(bool);
+                variable.ValueType = typeof(bool).ToString();
             }
             else
             {
@@ -548,7 +551,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (variable != null)
             {
                 variable.Value = location;
-                variable.ValueType = typeof(string);
+                variable.ValueType = typeof(string).ToString();
             }
             return location;
         }
@@ -569,7 +572,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (variable != null)
             {
                 variable.Value = asNumber;
-                variable.ValueType = typeof(double);
+                variable.ValueType = typeof(double).ToString();
             }
             return asNumber;
         }
@@ -651,7 +654,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (variable != null)
             {
                 variable.Value = trueOrFalse;
-                variable.ValueType = typeof(bool);
+                variable.ValueType = typeof(bool).ToString();
             }
         }
 
@@ -807,22 +810,12 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private void AddLog(string message, string? methodName = null)
         {
-            this.internalLog.Add($"{DateTime.Now.TimeOfDay.ToString()} {methodName} {message}");
+            this.logger.LogInformation($"{methodName} {message}");
         }
 
         public CubaseKeyCommandCollection GetMidiCommands()
         {
             return this.midiCommands;
-        }
-
-        public void ClearLogs()
-        {
-            this.internalLog = new List<string>();
-        }
-
-        public List<string> GetLog()
-        {
-            return this.internalLog;
         }
     }
 }

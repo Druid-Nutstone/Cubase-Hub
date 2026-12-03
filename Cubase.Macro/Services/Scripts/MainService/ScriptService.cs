@@ -161,10 +161,5 @@ namespace Cubase.Macro.Services.Scripts.MainService
             }
 
         }
-
-        public List<string> GetLog()
-        {
-            return this.intepreter.GetLogs();
-        }
     }
 }

@@ -13,6 +13,5 @@ namespace Cubase.Macro.Services.Scripts.MainService
 
         CubaseKeyCommandCollection GetMidiCommands();
 
-        List<string> GetLog();
     }
 }

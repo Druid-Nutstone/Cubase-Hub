@@ -31,11 +31,12 @@
             menuStrip1 = new MenuStrip();
             fileToolStripMenuItem = new ToolStripMenuItem();
             OpenScript = new ToolStripMenuItem();
+            importToolStripMenuItem = new ToolStripMenuItem();
+            ImportScript = new ToolStripMenuItem();
+            OpenScriptFolder = new ToolStripMenuItem();
             ControlPanel = new Panel();
             NewScript = new Button();
             MainPanel = new Panel();
-            importToolStripMenuItem = new ToolStripMenuItem();
-            ImportScript = new ToolStripMenuItem();
             menuStrip1.SuspendLayout();
             ControlPanel.SuspendLayout();
             SuspendLayout();
@@ -43,7 +44,7 @@
             // menuStrip1
             // 
             menuStrip1.ImageScalingSize = new Size(20, 20);
-            menuStrip1.Items.AddRange(new ToolStripItem[] { fileToolStripMenuItem, importToolStripMenuItem });
+            menuStrip1.Items.AddRange(new ToolStripItem[] { fileToolStripMenuItem, importToolStripMenuItem, OpenScriptFolder });
             menuStrip1.Location = new Point(0, 0);
             menuStrip1.Name = "menuStrip1";
             menuStrip1.Size = new Size(800, 28);
@@ -62,6 +63,25 @@
             OpenScript.Name = "OpenScript";
             OpenScript.Size = new Size(128, 26);
             OpenScript.Text = "Open";
+            // 
+            // importToolStripMenuItem
+            // 
+            importToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { ImportScript });
+            importToolStripMenuItem.Name = "importToolStripMenuItem";
+            importToolStripMenuItem.Size = new Size(68, 24);
+            importToolStripMenuItem.Text = "Import";
+            // 
+            // ImportScript
+            // 
+            ImportScript.Name = "ImportScript";
+            ImportScript.Size = new Size(130, 26);
+            ImportScript.Text = "Script";
+            // 
+            // OpenScriptFolder
+            // 
+            OpenScriptFolder.Name = "OpenScriptFolder";
+            OpenScriptFolder.Size = new Size(147, 24);
+            OpenScriptFolder.Text = "Open Script Folder";
             // 
             // ControlPanel
             // 
@@ -88,19 +108,6 @@
             MainPanel.Name = "MainPanel";
             MainPanel.Size = new Size(800, 378);
             MainPanel.TabIndex = 2;
-            // 
-            // importToolStripMenuItem
-            // 
-            importToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { ImportScript });
-            importToolStripMenuItem.Name = "importToolStripMenuItem";
-            importToolStripMenuItem.Size = new Size(68, 24);
-            importToolStripMenuItem.Text = "Import";
-            // 
-            // ImportScript
-            // 
-            ImportScript.Name = "ImportScript";
-            ImportScript.Size = new Size(224, 26);
-            ImportScript.Text = "Script";
             // 
             // ScriptMainForm
             // 
@@ -130,5 +137,6 @@
         private ToolStripMenuItem OpenScript;
         private ToolStripMenuItem importToolStripMenuItem;
         private ToolStripMenuItem ImportScript;
+        private ToolStripMenuItem OpenScriptFolder;
     }
 }

@@ -1,4 +1,5 @@
 ﻿using Cubase.Macro.Common.Models;
+using Cubase.Macro.Forms.Configuration.KeySelector;
 
 namespace Cubase.Macro.Forms.Scripts.Editor
 {
@@ -15,6 +16,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.Items.Add(new CopyMenu(scriptEditor));
             this.Items.Add(new PasteMenu(scriptEditor));
             this.Items.Add(new CutMenu(scriptEditor));
+            this.Items.Add(new FormatMenu(scriptEditor));
         }
     }
 
@@ -49,6 +51,24 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         {
             base.OnClick(e);
             this.Editor.Paste();
+        }
+    }
+
+    public class FormatMenu : ToolStripMenuItem
+    {
+        private ScriptEditor Editor;
+
+        public FormatMenu(ScriptEditor editor)
+        {
+            this.Editor = editor;
+            this.Text = "Format";
+
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            this.Editor.FormatScript();
         }
     }
 
@@ -169,10 +189,20 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.MidiFunctions = functions;
             this.Editor = editor;
             this.Text = "Midi Functions";
-            foreach (var func in functions)
+            //foreach (var func in functions)
+            //{
+            //    this.DropDown.Items.Add(new MidiFunction(func, editor));
+            //}
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            var midiSelector = new KeyCommandSelectorForm((cmd) =>
             {
-                this.DropDown.Items.Add(new MidiFunction(func, editor));
-            }
+                this.Editor.InsertText(cmd.Name);
+            }, CubaseMacroConstants.Midi);
+            midiSelector.ShowDialog();
         }
     }
 

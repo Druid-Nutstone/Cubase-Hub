@@ -1,6 +1,7 @@
 ﻿using Cubase.Macro.Common.Models;
 using Cubase.Macro.Services.Scripts.Functions;
 using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics;
 using System.IO;
 
 namespace Cubase.Macro.Forms.Scripts
@@ -29,11 +30,22 @@ namespace Cubase.Macro.Forms.Scripts
             this.NewScript.Click += NewScript_Click;
             this.OpenScript.Click += OpenScript_Click;
             this.ImportScript.Click += ImportScript_Click;
+            this.OpenScriptFolder.Click += OpenScriptFolder_Click;
             this.scriptIndex = new ScriptIndexControl(this.serviceProvider);
             this.MainPanel.Controls.Clear();
             this.MainPanel.Controls.Add(this.scriptIndex);
             this.scriptIndex.Initialise();
 
+        }
+
+        private void OpenScriptFolder_Click(object? sender, EventArgs e)
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{CubaseMacroConstants.ScriptFolder}\"",
+                UseShellExecute = true
+            });
         }
 
         private void ImportScript_Click(object? sender, EventArgs e)

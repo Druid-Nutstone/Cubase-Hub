@@ -11,10 +11,5 @@ namespace Cubase.Macro.Services.Scripts.Functions
         CubaseScriptCommandCollection GetScriptCommandsInfo();
         CubaseKeyCommandCollection GetMidiCommands();
 
-        void ClearLogs();
-
-        List<string> GetLog();
-
-
     }
 }
