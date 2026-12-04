@@ -7,7 +7,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
     {
         private sealed record ScriptFileInfo(string FullPath, DateTime LastModified);
 
-        public ScriptCollection GetScripts()
+        public ScriptCollection GetScripts(Action<string> onError)
         {
             // get scripts
             if (!Directory.Exists(CubaseMacroConstants.ScriptFolder))
@@ -26,15 +26,22 @@ namespace Cubase.Macro.Services.Scripts.Functions
             {
                 var content = File.ReadAllText(scriptFile.FullPath);
                 var scriptParser = new MacroParser(new LexParser().Parse(content));
-                var scriptInfo = scriptParser.ParseScriptMetaData();
-                scriptCollection.Add(new ScriptInfo()
+                var scriptInfo = scriptParser.ParseScriptMetaData((err) =>
                 {
-                    Name = scriptInfo.Name,
-                    Description = scriptInfo.Description,
-                    ScriptPath = scriptFile.FullPath,
-                    LastModified = scriptFile.LastModified,
-                    Parameters = scriptInfo.Parameters
+                    var newErr = $"Error loading script {scriptFile}{Environment.NewLine}{err}";
+                    onError.Invoke(newErr);
                 });
+                if (scriptInfo != null)
+                {
+                    scriptCollection.Add(new ScriptInfo()
+                    {
+                        Name = scriptInfo.Name,
+                        Description = scriptInfo.Description,
+                        ScriptPath = scriptFile.FullPath,
+                        LastModified = scriptFile.LastModified,
+                        Parameters = scriptInfo.Parameters
+                    });
+                }
             }
             return scriptCollection;
         }
@@ -53,7 +60,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         public List<Statement>? LoadScriptFromScriptName(string scriptName, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation)
         {
-            var knownScripts = this.GetScripts();
+            var knownScripts = this.GetScripts(onError);
             var script = knownScripts.FirstOrDefault(x => x.Name.Equals(scriptName, StringComparison.OrdinalIgnoreCase));
             if (script != null)
             {
@@ -72,15 +79,20 @@ namespace Cubase.Macro.Services.Scripts.Functions
             try
             {
                 onProgress("Parsing Text and Running Script");
-                var metaAndStatements = macroParser.ParseScriptMetaData();
-
-                scriptInformation = new ScriptInfo()
+                var metaAndStatements = macroParser.ParseScriptMetaData(onError);
+                if (metaAndStatements != null)
                 {
-                    Name = metaAndStatements.Name,
-                    Description = metaAndStatements.Description,
-                    Parameters = metaAndStatements.Parameters
-                };
-                return metaAndStatements.Statements;
+                    scriptInformation = new ScriptInfo()
+                    {
+                        Name = metaAndStatements.Name,
+                        Description = metaAndStatements.Description,
+                        Parameters = metaAndStatements.Parameters
+                    };
+
+                    return metaAndStatements.Statements;
+                }
+                scriptInformation = null;
+                return null;
             }
             catch (Exception ex)
             {
@@ -90,7 +102,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
         }
 
-        public ScriptInfo? GetScriptFromFile(string fileName)
+        public ScriptInfo? GetScriptFromFile(string fileName, Action<string> onError)
         {
             if (!File.Exists(fileName))
             {
@@ -98,16 +110,20 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
             var content = File.ReadAllText(fileName);
             var scriptParser = new MacroParser(new LexParser().Parse(content));
-            var scriptInfo = scriptParser.ParseScriptMetaData();
+            var scriptInfo = scriptParser.ParseScriptMetaData(onError);
             var lastModified = File.GetLastWriteTime(fileName);
-            return new ScriptInfo()
+            if (scriptInfo != null)
             {
-                Name = scriptInfo.Name,
-                Description = scriptInfo.Description,
-                ScriptPath = fileName,
-                LastModified = lastModified,
-                Parameters = scriptInfo.Parameters
-            };
+                return new ScriptInfo()
+                {
+                    Name = scriptInfo.Name,
+                    Description = scriptInfo.Description,
+                    ScriptPath = fileName,
+                    LastModified = lastModified,
+                    Parameters = scriptInfo.Parameters
+                };
+            }
+            return null;
         }
     }
 }

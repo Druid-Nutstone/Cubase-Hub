@@ -53,7 +53,10 @@ namespace Cubase.Macro.Forms.Scripts
         {
             this.Items.Clear();
             this.scriptLoader = serviceProvider.GetService<IScriptLoader>();
-            var scripts = this.scriptLoader.GetScripts();
+            var scripts = this.scriptLoader.GetScripts((err) =>
+            {
+                System.Windows.Forms.MessageBox.Show($"Error one or more script. {err}");
+            });
             foreach (var script in scripts)
             {
                 this.Items.Add(new ScriptIndexListViewItem(script));

@@ -201,7 +201,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                 this,
                 this.functions,
                 this.midiFunctions,
-                scriptLoader.GetScripts());
+                scriptLoader.GetScripts((err) => { }));
 
             if (string.IsNullOrEmpty(text))
             {
@@ -443,7 +443,10 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
             try
             {
-                macroParser.Parse();
+                macroParser.Parse((err) =>
+                {
+                    OnError?.Invoke(err);
+                });
             }
             catch (Exception ex)
             {

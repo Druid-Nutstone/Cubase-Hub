@@ -27,17 +27,20 @@ namespace Cubase.Macro.Forms.ScriptContext
 
         public void AddScript(ScriptInfo scriptInfo)
         {
-            foreach (var parameter in scriptInfo.Parameters)
+            if (scriptInfo != null)
             {
-                var existingParameter = this.scriptParameterService.GetParameter(parameter.Name);
-                if (existingParameter != null)
+                foreach (var parameter in scriptInfo.Parameters)
                 {
-                    parameter.Value = existingParameter.Value;
+                    var existingParameter = this.scriptParameterService.GetParameter(parameter.Name);
+                    if (existingParameter != null)
+                    {
+                        parameter.Value = existingParameter.Value;
+                    }
+                    var parameterControl = new ScriptContextParameterControl(parameter, scriptInfo, this.scriptInfoAction);
+                    this.Controls.Add(parameterControl, 0, this.RowCount);
+                    this.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                    this.RowCount++;
                 }
-                var parameterControl = new ScriptContextParameterControl(parameter, scriptInfo, this.scriptInfoAction);
-                this.Controls.Add(parameterControl, 0, this.RowCount);
-                this.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-                this.RowCount++;
             }
 
         }

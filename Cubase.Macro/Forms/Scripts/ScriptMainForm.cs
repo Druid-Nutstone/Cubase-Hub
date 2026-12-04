@@ -73,7 +73,7 @@ namespace Cubase.Macro.Forms.Scripts
             };
             if (fileOpen.ShowDialog() == DialogResult.OK)
             {
-                var scriptInfo = this.scriptLoader.GetScriptFromFile(fileOpen.FileName);
+                var scriptInfo = this.scriptLoader.GetScriptFromFile(fileOpen.FileName, (err) => { });
                 EditScriptForm? newScriptForm = this.serviceProvider.GetService<EditScriptForm>();
                 newScriptForm.Script = scriptInfo;
                 newScriptForm.Show();

@@ -10,6 +10,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
         private readonly List<Token> _tokens;
         private int _position;
 
+        private Action<string> OnError;
+
         public MacroParser(IEnumerable<Token> tokens)
         {
             // Ignore whitespace and comments
@@ -81,49 +83,60 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // PROGRAM & METADATA
         // ==========================================
 
-        public MacroScriptMetaData ParseScriptMetaData(bool processStatements = true)
+        public MacroScriptMetaData? ParseScriptMetaData(Action<string> onError, bool processStatements = true)
         {
-            var script = new MacroScriptMetaData();
+            this.OnError = onError;
 
-            while (Is("["))
+            try
             {
-                Expect("[");
 
-                if (Current is not IdToken)
-                    throw Error("Expected metadata name.");
+                var script = new MacroScriptMetaData();
 
-                string key = Advance().Text;
-
-                Expect("(");
-
-                if (key.Equals("Parameter", StringComparison.OrdinalIgnoreCase))
+                while (Is("["))
                 {
-                    var parameter = ParseParameterMetadata();
-                    script.Parameters.Add(parameter);
+                    Expect("[");
+
+                    if (Current is not IdToken)
+                        throw Error("Expected metadata name.");
+
+                    string key = Advance().Text;
+
+                    Expect("(");
+
+                    if (key.Equals("Parameter", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var parameter = ParseParameterMetadata();
+                        script.Parameters.Add(parameter);
+                    }
+                    else
+                    {
+                        if (Current is not StringToken)
+                            throw Error($"Expected string value for metadata '{key}'.");
+
+                        string value = UnquoteStringToken(Advance().Text);
+
+                        script.Metadata[key] = value;
+                    }
+
+                    Expect(")");
+                    Expect("]");
                 }
-                else
+
+                if (processStatements)
                 {
-                    if (Current is not StringToken)
-                        throw Error($"Expected string value for metadata '{key}'.");
-
-                    string value = UnquoteStringToken(Advance().Text);
-
-                    script.Metadata[key] = value;
+                    while (Current != null)
+                    {
+                        script.Statements.Add(ParseStatement());
+                    }
                 }
-
-                Expect(")");
-                Expect("]");
+                return script;
             }
-
-            if (processStatements)
+            catch (Exception ex)
             {
-                while (Current != null)
-                {
-                    script.Statements.Add(ParseStatement());
-                }
+                OnError.Invoke(ex.Message);
             }
+            return null;
 
-            return script;
         }
 
 
@@ -192,9 +205,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
         }
 
 
-        public List<Statement> Parse()
+        public List<Statement> Parse(Action<string> onError)
         {
-            return ParseScriptMetaData().Statements;
+            return ParseScriptMetaData(onError).Statements;
         }
 
         private static string UnquoteStringToken(string raw)

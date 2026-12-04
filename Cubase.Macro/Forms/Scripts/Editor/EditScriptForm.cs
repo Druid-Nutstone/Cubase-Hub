@@ -89,18 +89,25 @@ namespace Cubase.Macro.Forms.Scripts
             {
                 var script = this.editorControl.GetScriptContent();
                 var macroParser = new MacroParser(new LexParser().Parse(script));
-                var metaData = macroParser.ParseScriptMetaData();
-                if (string.IsNullOrEmpty(metaData.Name))
+                var metaData = macroParser.ParseScriptMetaData((err) =>
                 {
-                    MessageBox.Show("There is no NAME specified in the script");
-                    return null;
-                }
-                if (string.IsNullOrEmpty(metaData.Description))
+                    MessageBox.Show($"Error parsing script. {err}");
+                });
+                if (metaData != null)
                 {
-                    MessageBox.Show("There is no Description specified in the script");
-                    return null;
+                    if (string.IsNullOrEmpty(metaData.Name))
+                    {
+                        MessageBox.Show("There is no NAME specified in the script");
+                        return null;
+                    }
+                    if (string.IsNullOrEmpty(metaData.Description))
+                    {
+                        MessageBox.Show("There is no Description specified in the script");
+                        return null;
+                    }
+                    return metaData.Name;
                 }
-                return metaData.Name;
+                return null;
             }
             catch (Exception ex)
             {

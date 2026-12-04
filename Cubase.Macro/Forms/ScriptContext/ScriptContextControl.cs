@@ -44,7 +44,7 @@ namespace Cubase.Macro.Forms.ScriptContext
             {
                 if (!string.IsNullOrEmpty(scriptName.ScriptPath))
                 {
-                    var scriptInfo = scriptLoader?.GetScriptFromFile(scriptName.ScriptPath);
+                    var scriptInfo = scriptLoader?.GetScriptFromFile(scriptName.ScriptPath, (e) => { });
 
                     scriptTable.AddScript(scriptInfo);
                 }

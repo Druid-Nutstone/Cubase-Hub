@@ -6,13 +6,13 @@ namespace Cubase.Macro.Services.Scripts.Functions
     {
         List<Statement> LoadScriptFromFile(string fileName, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation);
 
-        ScriptCollection GetScripts();
+        ScriptCollection GetScripts(Action<string> onError);
 
         List<Statement> LoadScriptFromText(string scriptText, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation);
 
         List<Statement>? LoadScriptFromScriptName(string scriptName, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation);
 
-        ScriptInfo? GetScriptFromFile(string fileName);
+        ScriptInfo? GetScriptFromFile(string fileName, Action<string> onError);
 
     }
 }

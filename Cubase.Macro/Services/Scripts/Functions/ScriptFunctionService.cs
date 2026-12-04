@@ -35,6 +35,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private int delayBetweenCommands = 100; // default to 100 milliseconds between each command or midi call
 
+        private bool midiInitialised = false;
+
         public ScriptFunctionService(IMidiService midiService,
                                      ILogger<ScriptFunctionService> logger,
                                      IScriptLoader scriptLoader,
@@ -70,7 +72,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             this.midiService = midiService;
             this.scriptLoader = scriptLoader;
             this.scriptParameterService = scriptParameterService;
-            this.InitialiseMidiCommands();
+
 
         }
 
@@ -98,6 +100,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         public object ExecuteFunction(FunctionCallExpression functionCall, Action<string> onError, Action<string> onProgress, LexVariableCollection allVariables, LexVariable? variable = null)
         {
+            this.InitialiseMidiCommands();
             this.AllVariables = allVariables;
             this.OnError = onError;
             this.OnProgress = onProgress;
@@ -614,8 +617,12 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private void InitialiseMidiCommands()
         {
-            var allMidiCommands = new CubaseKeyCommandParser().Parse();
-            this.midiCommands = allMidiCommands.GetFilteredBy(CubaseMacroConstants.Midi);
+            if (!midiInitialised)
+            {
+                var allMidiCommands = new CubaseKeyCommandParser().Parse();
+                this.midiCommands = allMidiCommands.GetFilteredBy(CubaseMacroConstants.Midi);
+                midiInitialised = true;
+            }
         }
 
         private bool EnableDisableTrackValueTypesByName(FunctionCallExpression functionCall, int value, TrackUpdateValueType valueType, LexVariable? variable, bool checkForUpdate = true)

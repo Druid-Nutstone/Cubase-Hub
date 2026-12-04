@@ -207,9 +207,9 @@ namespace Cubase.Macro.Services.Midi
                     }
                 }
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException e)
             {
-                logger.LogInformation("MIDI worker stopped.");
+                logger.LogInformation($"MIDI worker stopped. {e.Message}");
             }
         }
 

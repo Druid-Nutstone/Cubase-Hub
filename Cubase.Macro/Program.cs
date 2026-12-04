@@ -3,7 +3,6 @@ using Cubase.Macro.Forms.Configuration;
 using Cubase.Macro.Forms.Lyrics;
 using Cubase.Macro.Forms.Scripts;
 using Cubase.Macro.Registration;
-using Cubase.Macro.Services.ConditionalMacros;
 using Cubase.Macro.Services.Config;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.WebSockets;
@@ -72,13 +71,26 @@ namespace Cubase.Macro
         {
             if (args.Count() < 1)
             {
-                // get main form 
-                var mainForm = host.Services.GetService<MainForm>();
-                // mainForm.WindowState = FormWindowState.Minimized;
-                StartMidiService(host);
-                // start websocket api 
-                _ = host.RunAsync();
-                Application.Run(host.Services.GetService<MainForm>());
+                try
+                {
+                    // get main form 
+                    var mainForm = host.Services.GetService<MainForm>();
+                    // mainForm.WindowState = FormWindowState.Minimized;
+                    StartMidiService(host);
+                    // start websocket api 
+                    _ = host.RunAsync();
+                    Application.Run(host.Services.GetService<MainForm>());
+                }
+                catch (Exception ex)
+                {
+                    string exString = ex.Message;
+                    while (ex.InnerException != null)
+                    {
+                        ex = ex.InnerException;
+                        exString += $"{Environment.NewLine}{ex.Message}";
+                    }
+                    MessageBox.Show($"Exception occured in Cubase Macro {Environment.NewLine}{exString}");
+                }
             }
             else
             {
@@ -156,8 +168,8 @@ namespace Cubase.Macro
                 Thread.Sleep(100);
             }
 
-            var conditionalServices = host.Services.GetService<IConditionalMacroService>();
-            conditionalServices.Initialise();
+            //var conditionalServices = host.Services.GetService<IConditionalMacroService>();
+            //conditionalServices.Initialise();
         }
 
         static void SetJumpListItems()

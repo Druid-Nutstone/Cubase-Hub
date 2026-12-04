@@ -36,7 +36,7 @@ namespace Cubase.Macro.Models
         private void AddScriptCommands(CubaseKeyCommandCollection commands)
         {
             var scriptService = new ScriptLoader();
-            foreach (var script in scriptService.GetScripts())
+            foreach (var script in scriptService.GetScripts((err) => { }))
             {
                 commands.Add(new CubaseKeyCommand()
                 {
