@@ -28,6 +28,8 @@
 
         public static string LogPath = Path.Combine(UserAppDataFolderPath, "Logs");
 
+        public static string KeyCommandsHtmlLocation { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Steinberg", "Cubase", "MIDI Remote", "Driver Scripts", "README_v1.html");
+
         public static string KeyCommandsFileLocation { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Steinberg", "Cubase 16_64", "Key Commands.xml");
 
         public static string MacroConfigurationFileName = Path.Combine(UserAppDataFolderPath, "CubaseMacro.json");

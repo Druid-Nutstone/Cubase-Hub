@@ -1,4 +1,5 @@
 ﻿using Cubase.Macro.Common.Models;
+using Cubase.Macro.Forms.KeyCommands;
 using Cubase.Macro.Forms.Scripts;
 using System.Diagnostics;
 
@@ -19,7 +20,14 @@ namespace Cubase.Macro.Forms.Configuration
             this.OpenConfig.Click += OpenConfig_Click;
             this.OpenLyrics.Click += OpenLyrics_Click;
             this.OpenScripts.Click += OpenScripts_Click;
+            this.OpenKeyCommands.Click += OpenKeyCommands_Click;
             this.Initialise();
+        }
+
+        private void OpenKeyCommands_Click(object? sender, EventArgs e)
+        {
+            var keyCommandsForm = new KeyCommandsForm();
+            keyCommandsForm.Show();
         }
 
         private void OpenScripts_Click(object? sender, EventArgs e)

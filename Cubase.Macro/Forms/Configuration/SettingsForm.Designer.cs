@@ -32,15 +32,16 @@
             menuStrip1 = new MenuStrip();
             OpenConfig = new ToolStripMenuItem();
             OpenLyrics = new ToolStripMenuItem();
-            DataPanel = new Panel();
             OpenScripts = new ToolStripMenuItem();
+            OpenKeyCommands = new ToolStripMenuItem();
+            DataPanel = new Panel();
             menuStrip1.SuspendLayout();
             SuspendLayout();
             // 
             // menuStrip1
             // 
             menuStrip1.ImageScalingSize = new Size(20, 20);
-            menuStrip1.Items.AddRange(new ToolStripItem[] { OpenConfig, OpenLyrics, OpenScripts });
+            menuStrip1.Items.AddRange(new ToolStripItem[] { OpenConfig, OpenLyrics, OpenScripts, OpenKeyCommands });
             menuStrip1.Location = new Point(0, 0);
             menuStrip1.Name = "menuStrip1";
             menuStrip1.Size = new Size(1221, 28);
@@ -59,6 +60,18 @@
             OpenLyrics.Size = new Size(58, 24);
             OpenLyrics.Text = "Lyrics";
             // 
+            // OpenScripts
+            // 
+            OpenScripts.Name = "OpenScripts";
+            OpenScripts.Size = new Size(119, 24);
+            OpenScripts.Text = "Cubase Scripts";
+            // 
+            // OpenKeyCommands
+            // 
+            OpenKeyCommands.Name = "OpenKeyCommands";
+            OpenKeyCommands.Size = new Size(126, 24);
+            OpenKeyCommands.Text = "Key Commands";
+            // 
             // DataPanel
             // 
             DataPanel.Dock = DockStyle.Fill;
@@ -66,12 +79,6 @@
             DataPanel.Name = "DataPanel";
             DataPanel.Size = new Size(1221, 627);
             DataPanel.TabIndex = 1;
-            // 
-            // OpenScripts
-            // 
-            OpenScripts.Name = "OpenScripts";
-            OpenScripts.Size = new Size(119, 24);
-            OpenScripts.Text = "Cubase Scripts";
             // 
             // SettingsForm
             // 
@@ -98,5 +105,6 @@
         private ToolStripMenuItem OpenConfig;
         private ToolStripMenuItem OpenLyrics;
         private ToolStripMenuItem OpenScripts;
+        private ToolStripMenuItem OpenKeyCommands;
     }
 }
