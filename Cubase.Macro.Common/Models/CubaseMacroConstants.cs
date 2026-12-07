@@ -15,11 +15,11 @@
         /// </summary>
         public static string NutstoneCubaseScript = ".csl";
 
-        public static string Midi = nameof(Midi);
+        public const string Midi = nameof(Midi);
 
-        public static string SysEx = nameof(SysEx);
+        public const string SysEx = nameof(SysEx);
 
-        public static string Script = nameof(Script);
+        public const string Script = nameof(Script);
 
         public static string UserAppDataFolderPath =
             System.IO.Path.Combine(

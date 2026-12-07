@@ -6,14 +6,14 @@ namespace Cubase.Macro.Mobile.Configuration
     public class MobileConfiguration
     {
 #if DEBUG
-        public string MidiServerIpAddress { get; set; } = "192.168.4.110";
+        public string MidiServerIpAddress { get; set; } = "192.168.1.90";
         // Place sensitive logging or diagnostic tools here
 
 #else
         public string MidiServerIpAddress { get; set; } = "192.168.4.9";
 #endif       
 
-        public IEnumerable<string>? AvailableIpAddresses { get; set; } = ["192.168.1.110", "192.168.4.110", "192.168.4.9"];
+        public IEnumerable<string>? AvailableIpAddresses { get; set; } = ["192.168.1.110", "192.168.4.110", "192.168.4.9", "192.168.1.90"];
 
         public string NutstoneServer { get; set; } = "https://nutstone.com";
 

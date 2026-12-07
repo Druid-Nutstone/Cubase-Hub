@@ -66,6 +66,8 @@ namespace Cubase.Macro
 
         private readonly ILogger<MainForm> logger;
 
+        private readonly IRemoteMidiService remoteMidiService;
+
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool PositionCubaseWithMouse { get; set; } = true;
@@ -80,6 +82,7 @@ namespace Cubase.Macro
                         ISysExService sysExService,
                         IScriptService scriptService,
                         IMacroContextService macroContextService,
+                        IRemoteMidiService remoteMidiService,
                         ILogger<MainForm> log,
                         IServiceProvider serviceProvider)
         {
@@ -90,6 +93,7 @@ namespace Cubase.Macro
             this.sysExService = sysExService;
             this.scriptService = scriptService;
             this.midiService = midiService;
+            this.remoteMidiService = remoteMidiService;
             this.windowService = windowService;
             this.pluginManagerService = pluginManagerService;
             this.macroContextService = macroContextService;
@@ -354,42 +358,10 @@ namespace Cubase.Macro
 
         private bool RunMidiMacro(CubaseKeyCommand command, MacroButton macroButton, CubaseMacro macro)
         {
-            var haveMidiResponse = false;
-            this.midiService.OnMidiResponse = (midiResponse) =>
+            return this.remoteMidiService.RunMidi(command, (err) =>
             {
-                if (midiResponse.Name == command.Name) // maybe should check not and channel ?
-                {
-                    haveMidiResponse = true;
-                    this.logger.LogInformation($"Command {command.Name} has been processed");
-                }
-            };
-
-            var result = this.midiService.SendMidiMessage(command, (err) =>
-            {
-                MessageBox.Show($"Error sending midi command. {err}");
+                MessageBox.Show(err);
             });
-
-            if (result)
-            {
-                var count = 0;
-                // very naff - but hey ho 
-                while (!haveMidiResponse && count <= 100)
-                {
-                    Thread.Sleep(20);
-                    count++;
-                }
-                if (count > 100)
-                {
-                    this.logger.LogError($"Did not receive a response for midi command {command.Name}");
-                    var commandResponse = MessageBox.Show("Cubase midi is not responding. Shall I restart the midi service?", "Midi not responding", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                    if (commandResponse == DialogResult.Yes)
-                    {
-                        this.midiService.RestartMidi();
-                    }
-                    result = false;
-                }
-            }
-            return result;
         }
 
         private bool RunMacro(List<CubaseKeyCommand> macros, CubaseMacro macro, MacroButton macroButton)

@@ -18,16 +18,20 @@ namespace Cubase.Macro.Services.WebSockets
 
         private static IWindowService WindowService;
 
+        private static IRemoteMidiService RemoteMidiService;
+
         public static async Task HandleWebSocket(WebSocket socket,
                                                  IMidiService midiService,
                                                  Serilog.ILogger logger,
                                                  IWindowService windowService,
-                                                 IConfigurationService configurationService)
+                                                 IConfigurationService configurationService,
+                                                 IRemoteMidiService remoteMidiService)
         {
             Log = logger;
             ConfigurationService = configurationService;
             MidiService = midiService;
             WindowService = windowService;
+            RemoteMidiService = remoteMidiService;
             var buffer = new byte[1024 * 10];
 
             WebSocketReceiveResult result = null;
@@ -144,12 +148,8 @@ namespace Cubase.Macro.Services.WebSockets
 
         static WebSocketMidiCommandMessage RunMidiCommand(CubaseKeyCommand cubaseKeyCommand)
         {
-            if (cubaseKeyCommand.Name != "ChannelChange")
-            {
-                Log?.Information($"Received Midi Command {cubaseKeyCommand.Name}");
-            }
             string error = string.Empty;
-            if (MidiService.SendMidiMessage(cubaseKeyCommand, (err) =>
+            if (RemoteMidiService.ProcessRemoteMidiCommand(cubaseKeyCommand, (err) =>
             {
                 error = err;
             }))

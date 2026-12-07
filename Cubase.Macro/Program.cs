@@ -262,11 +262,12 @@ namespace Cubase.Macro
                                     var config = context.RequestServices.GetRequiredService<IConfigurationService>();
                                     var windowService = context.RequestServices.GetRequiredService<IWindowService>();
                                     var ip = context.Connection.RemoteIpAddress?.ToString();
+                                    var remoteMidiService = context.RequestServices.GetRequiredService<IRemoteMidiService>();
                                     var port = context.Connection.RemotePort;
 
                                     Log.Information($"WebSocket connection from {ip}:{port}");
                                     using var ws = await context.WebSockets.AcceptWebSocketAsync();
-                                    await CubaseSockets.HandleWebSocket(ws, midi, Log.Logger, windowService, config);
+                                    await CubaseSockets.HandleWebSocket(ws, midi, Log.Logger, windowService, config, remoteMidiService);
                                 }
                                 else
                                 {

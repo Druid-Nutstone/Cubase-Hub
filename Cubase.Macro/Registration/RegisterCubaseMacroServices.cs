@@ -63,6 +63,7 @@ namespace Cubase.Macro.Registration
                         .AddTransient<IMacroContextService, MacroContextService>()
                         .AddTransient<IMacroIntepreter, MacroIntepreter>()
                         .AddSingleton<IScriptParameterService, ScriptParameterService>()
+                        .AddTransient<IRemoteMidiService, RemoteMidiService>()
                         .AddTransient<CueForm>()
                         .AddTransient<LyricViewerForm>();
         }
