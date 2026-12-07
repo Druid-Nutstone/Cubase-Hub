@@ -104,7 +104,9 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                 "or",
                 "return",
                 "true",
-                "false"
+                "false",
+                "foreach",
+                "end foreach"
             };
 
         private static readonly Regex CommentRegex = new(
@@ -116,7 +118,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             RegexOptions.Compiled);
 
         private static readonly Regex KeywordRegex = new(
-            @"\bend\s+(?:if|while|function)\b|\b(?:if|then|else|var|while|exit|return|and|or|true|false)\b",
+            @"\bend\s+(?:if|while|function|foreach)\b|\b(?:if|then|else|var|while|exit|return|and|or|true|false|foreach)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex FunctionCallRegex = new(

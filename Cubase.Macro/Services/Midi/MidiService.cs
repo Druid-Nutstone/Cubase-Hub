@@ -76,7 +76,11 @@ namespace Cubase.Macro.Services.Midi
 
         public TransportLocationCollection TransportLocation => this.transportLocation ?? new TransportLocationCollection();
 
+        public CubaseMidiResponseCollection ButtonStates => this.buttonsStates ?? new CubaseMidiResponseCollection();
+
         private TransportModel transportModel = new TransportModel();
+
+        private CubaseMidiResponseCollection buttonsStates = new CubaseMidiResponseCollection();
 
         public TransportModel TransportModel => this.transportModel;
 
@@ -316,6 +320,7 @@ namespace Cubase.Macro.Services.Midi
                     try
                     {
                         var midiResponse = JsonSerializer.Deserialize<CubaseMidiResponse>(payload);
+                        this.buttonsStates.AddResponse(midiResponse);
                         OnMidiResponse?.Invoke(midiResponse);
                     }
                     catch (Exception ex)

@@ -57,6 +57,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 {"SelectDisableByName", this.SelectDisableByName },
                 {"SetSelected", this.SetSelected },
                 {"SetTransport", this.SetTransport },
+                {"GetTracks", this.GetTracks },
                 {"GetTransport", this.GetTransport },
                 {"ExecuteMidi", this.ExecuteMidi },
                 {"CallScript", this.CallScript },
@@ -66,7 +67,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 {"GetTransportBar", this.GetTransportBar },
                 {"Wait", this.Wait },
                 {"SetParameter", this.SetParameter },
-                {"GetParameter", this.GetParameter }
+                {"GetParameter", this.GetParameter },
+                {"Log", this.Logging },
+                {"Error", this.ErrorProcessing }
             };
             this.serviceProvider = serviceProvider;
             this.midiService = midiService;
@@ -307,6 +310,17 @@ namespace Cubase.Macro.Services.Scripts.Functions
             AddLog($"Get Transport {args.First()} Value is {state}", "GetTransport");
             SetVariableToTrueOrFalse(variable, state);
             return state;
+        }
+
+        [CubaseScriptMethod("GetTracks", "Gets a List<Track> of existing tracks", "var tracks = GetTracks()")]
+        private object GetTracks(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            if (variable != null)
+            {
+                variable.Value = this.midiService.TrackCollection;
+                variable.ValueType = typeof(List<Track>).ToString();
+            }
+            return this.midiService.TrackCollection;
         }
 
         [CubaseScriptMethod("SetTransport", "Set a transport button (Play, Stop, PunchIn, PunchOut etc) to true (on) or false (off) ", "var boolResult = SetTransport(\"Play\",true)")]
@@ -615,6 +629,27 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return true;
         }
 
+        [CubaseScriptMethod("Log", "Logs the expressions to the current system log", "Log(\"some text\"")]
+        public object Logging(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            var args = this.GetFunctionArgumentsAsString(functionCall);
+            var logText = string.Join(' ', args.ToArray());
+            this.AddLog(logText, "FromScript");
+            SetVariableToTrueOrFalse(variable, true);
+            return true;
+        }
+
+        [CubaseScriptMethod("Error", "Logs an error for the consuming UI", "Error(\"some text\"")]
+        public object ErrorProcessing(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            var args = this.GetFunctionArgumentsAsString(functionCall);
+            var logText = string.Join(' ', args.ToArray());
+            this.OnError?.Invoke(logText);
+            SetVariableToTrueOrFalse(variable, true);
+            return true;
+        }
+
+
         private void InitialiseMidiCommands()
         {
             if (!midiInitialised)
@@ -795,21 +830,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 if (item is VariableExpression varVariable)
                 {
                     var lexVar = this.AllVariables.GetVariableByName(varVariable.Name);
-                    if (lexVar != null)
-                    {
-                        if (lexVar.Value != null)
-                        {
-                            args.Add(lexVar.Value.ToString());
-                        }
-                        else
-                        {
-                            OnError.Invoke($"The variable {lexVar.Name} has no value");
-                        }
-                    }
-                    else
-                    {
-                        OnError.Invoke($"Could not find a value for {varVariable.Name}");
-                    }
+                    args.Add(lexVar.Value?.ToString() ?? string.Empty);
                 }
             }
             return args;

@@ -119,9 +119,10 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private void ProcessVariable(VariableDeclaration variable)
         {
-            var newVariable = variables.AddVariable(variable.Name);
+            var existingVariable = variables.GetVariableByName(variable.Name)
+                                   ?? variables.AddVariable(variable.Name);
 
-            EvaluateAndAssign(variable.Value, newVariable);
+            EvaluateAndAssign(variable.Value, existingVariable);
         }
 
         private void ProcessAssignment(AssignmentStatement assignment)
@@ -136,10 +137,15 @@ namespace Cubase.Macro.Services.Scripts.Functions
             Expression? valueExpr,
             LexVariable targetVariable)
         {
-            targetVariable.Value = EvaluateExpression(
-                valueExpr,
-                targetVariable);
-            Log($"Variable '{targetVariable.Name}' assigned value: {targetVariable.Value}");
+            var value = EvaluateExpression(valueExpr, targetVariable);
+
+            targetVariable.Value = value;
+            targetVariable.ValueType = value?.GetType().ToString()
+                                       ?? typeof(object).ToString();
+
+            Log($"Variable '{targetVariable.Name}' assigned value: " +
+                $"{value ?? "<null>"} " +
+                $"Type: {targetVariable.ValueType}");
         }
 
         // ==========================================
@@ -201,7 +207,14 @@ namespace Cubase.Macro.Services.Scripts.Functions
                             return result;
 
                         break;
+                    case ForEachStatement forEachStatement:
 
+                        result = ProcessForEachStatement(forEachStatement);
+
+                        if (result.ShouldReturn || result.ShouldExit)
+                            return result;
+
+                        break;
                     case null:
                         OnError("Statement is null in macro");
                         break;
@@ -269,7 +282,72 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             return new ExecutionResult();
         }
+        // ==========================================
+        // FOREACH STATEMENT
+        // ==========================================
 
+        private ExecutionResult ProcessForEachStatement(
+            ForEachStatement forEachStatement)
+        {
+            object? collection = EvaluateExpression(
+                forEachStatement.Collection);
+
+            if (collection == null)
+            {
+                OnError(
+                    $"Foreach collection for '{forEachStatement.VariableName}' is null.");
+
+                return new ExecutionResult();
+            }
+
+            if (collection is not System.Collections.IEnumerable enumerable)
+            {
+                OnError(
+                    $"Foreach expression must be a collection. " +
+                    $"Received '{collection.GetType().Name}'.");
+
+                return new ExecutionResult();
+            }
+
+            Log($"Starting foreach loop for '{forEachStatement.VariableName}'");
+
+            // Create the loop variable, or reuse it if already declared.
+            var loopVariable = variables.GetVariableByName(
+                forEachStatement.VariableName)
+                ?? variables.AddVariable(forEachStatement.VariableName);
+
+            int iterations = 0;
+
+            foreach (var item in enumerable)
+            {
+                if (++iterations > MaxLoopIterations)
+                {
+                    OnError(
+                        $"Foreach loop exceeded maximum iteration limit ({MaxLoopIterations}).");
+
+                    break;
+                }
+
+                // Assign the current collection item.
+                loopVariable.Value = item;
+
+                Log(
+                    $"Foreach '{forEachStatement.VariableName}' = {item}");
+
+                // Execute the loop body.
+                var result = ProcessStatementList(
+                    forEachStatement.BodyStatements);
+
+                // Propagate return and exit through the loop.
+                if (result.ShouldReturn || result.ShouldExit)
+                    return result;
+            }
+
+            Log(
+                $"Finished foreach loop for '{forEachStatement.VariableName}'");
+
+            return new ExecutionResult();
+        }
         // ==========================================
         // EXPRESSIONS
         // ==========================================
@@ -296,6 +374,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                 UnaryExpression unary =>
                     ProcessUnaryExpression(unary),
+
+                MemberAccessExpression memberAccess =>
+                    ProcessMemberAccessExpression(memberAccess),
 
                 _ => null
             };
@@ -388,7 +469,85 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 _ => true
             };
         }
+        // ==========================================
+        // MEMBER ACCESS
+        // ==========================================
 
+        private object? ProcessMemberAccessExpression(
+            MemberAccessExpression expression)
+        {
+            // First evaluate the object on the left.
+            object? target = EvaluateExpression(expression.Target);
+
+            if (target == null)
+            {
+                OnError(
+                    $"Cannot access member '{expression.MemberName}' on a null object.");
+
+                return null;
+            }
+
+            Type type = target.GetType();
+
+            // Support dictionaries.
+            if (target is System.Collections.IDictionary dictionary)
+            {
+                if (dictionary.Contains(expression.MemberName))
+                    return dictionary[expression.MemberName];
+
+                OnError(
+                    $"Dictionary does not contain key '{expression.MemberName}'.");
+
+                return null;
+            }
+
+            // Look for a public instance property.
+            var property = type.GetProperty(
+                expression.MemberName,
+                System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.IgnoreCase);
+
+            if (property != null)
+            {
+                // remove this after testing !!!
+
+                var value = property.GetValue(target);
+
+                Log($"Member access: {type.Name}.{property.Name} = " +
+                    $"{value ?? "<null>"}");
+
+                if (property.CanRead)
+                    return value;
+
+                OnError($"Property '{expression.MemberName}' is not readable.");
+                return null;
+
+                // ADD THIS AFTER TESTING 
+                //if (property.CanRead)
+                //    return property.GetValue(target);
+
+                //OnError(
+                //    $"Property '{expression.MemberName}' is not readable.");
+
+                //return null;
+            }
+
+            // Look for a public instance field.
+            var field = type.GetField(
+                expression.MemberName,
+                System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.IgnoreCase);
+
+            if (field != null)
+                return field.GetValue(target);
+
+            OnError(
+                $"Member '{expression.MemberName}' was not found on type '{type.Name}'.");
+
+            return null;
+        }
         // ==========================================
         // BINARY EXPRESSIONS
         // ==========================================

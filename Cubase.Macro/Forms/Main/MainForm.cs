@@ -217,7 +217,8 @@ namespace Cubase.Macro
                             macro.ToggleState = CubaseMacroToggleState.On;
                             macroButton.SetBlockCursor();
                             RefreshWindow();
-                            RunMacro(macro.ToggleOnKeys, macro, macroButton);
+                            var result = RunMacro(macro.ToggleOnKeys, macro, macroButton);
+                            macro.ToggleState = result ? CubaseMacroToggleState.On : CubaseMacroToggleState.Off;
                         }
                         else
                         {
@@ -342,11 +343,13 @@ namespace Cubase.Macro
 
         private bool RunMidiScript(CubaseKeyCommand command, MacroButton macroButton, CubaseMacro macro)
         {
-            return this.scriptService.RunScriptFromFileName(command.ScriptPath, (err) =>
+            var result = true;
+            var scriptResult = this.scriptService.RunScriptFromFileName(command.ScriptPath, (err) =>
             {
+                result = false;
                 MessageBox.Show($"Error running {command.Name}. {err}");
             }, (progress) => { });
-
+            return result;
         }
 
         private bool RunMidiMacro(CubaseKeyCommand command, MacroButton macroButton, CubaseMacro macro)
@@ -383,17 +386,18 @@ namespace Cubase.Macro
                     {
                         this.midiService.RestartMidi();
                     }
+                    result = false;
                 }
             }
             return result;
         }
 
-        private void RunMacro(List<CubaseKeyCommand> macros, CubaseMacro macro, MacroButton macroButton)
+        private bool RunMacro(List<CubaseKeyCommand> macros, CubaseMacro macro, MacroButton macroButton)
         {
             HaveError = false;
             bool okToContinue = true;
             ToBack();
-            Thread.Sleep(200);
+            // Thread.Sleep(100);
 
             foreach (var command in macros)
             {
@@ -402,11 +406,11 @@ namespace Cubase.Macro
                     if (!this.windowService.IsCubaseActive())
                     {
                         MessageBox.Show("Cubase is not active. Please ensure Cubase is running and active before executing macros.");
-                        return;
+                        return false;
                     }
                     if (this.macroProcessors.ContainsKey(command.Category))
                     {
-                        var result = this.macroProcessors[command.Category](command, macroButton, macro);
+                        return this.macroProcessors[command.Category](command, macroButton, macro);
                     }
                     else
                     {
@@ -442,7 +446,7 @@ namespace Cubase.Macro
                 }
                 this.OnBackClicked(macro, null);
             }
-
+            return true;
         }
 
 

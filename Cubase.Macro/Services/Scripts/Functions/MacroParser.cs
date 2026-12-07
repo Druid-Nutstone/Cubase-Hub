@@ -9,12 +9,10 @@ namespace Cubase.Macro.Services.Scripts.Functions
     {
         private readonly List<Token> _tokens;
         private int _position;
-
         private Action<string> OnError;
 
         public MacroParser(IEnumerable<Token> tokens)
         {
-            // Ignore whitespace and comments
             _tokens = tokens
                 .Where(t => t is not WhitespaceToken &&
                             t is not CommentToken)
@@ -22,26 +20,19 @@ namespace Cubase.Macro.Services.Scripts.Functions
         }
 
         private Token Current =>
-            _position < _tokens.Count
-                ? _tokens[_position]
-                : null;
+            _position < _tokens.Count ? _tokens[_position] : null;
 
         private Token Peek(int offset = 1)
         {
             int index = _position + offset;
-
-            return index < _tokens.Count
-                ? _tokens[index]
-                : null;
+            return index < _tokens.Count ? _tokens[index] : null;
         }
 
         private Token Advance()
         {
             Token token = Current;
-
             if (token != null)
                 _position++;
-
             return token;
         }
 
@@ -83,13 +74,14 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // PROGRAM & METADATA
         // ==========================================
 
-        public MacroScriptMetaData? ParseScriptMetaData(Action<string> onError, bool processStatements = true)
+        public MacroScriptMetaData? ParseScriptMetaData(
+            Action<string> onError,
+            bool processStatements = true)
         {
-            this.OnError = onError;
+            OnError = onError;
 
             try
             {
-
                 var script = new MacroScriptMetaData();
 
                 while (Is("["))
@@ -103,7 +95,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                     Expect("(");
 
-                    if (key.Equals("Parameter", StringComparison.OrdinalIgnoreCase))
+                    if (key.Equals(
+                        "Parameter",
+                        StringComparison.OrdinalIgnoreCase))
                     {
                         var parameter = ParseParameterMetadata();
                         script.Parameters.Add(parameter);
@@ -111,9 +105,11 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     else
                     {
                         if (Current is not StringToken)
-                            throw Error($"Expected string value for metadata '{key}'.");
+                            throw Error(
+                                $"Expected string value for metadata '{key}'.");
 
-                        string value = UnquoteStringToken(Advance().Text);
+                        string value =
+                            UnquoteStringToken(Advance().Text);
 
                         script.Metadata[key] = value;
                     }
@@ -125,21 +121,17 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 if (processStatements)
                 {
                     while (Current != null)
-                    {
                         script.Statements.Add(ParseStatement());
-                    }
                 }
+
                 return script;
             }
             catch (Exception ex)
             {
-                OnError.Invoke(ex.Message);
+                OnError?.Invoke(ex.Message);
+                return null;
             }
-            return null;
-
         }
-
-
 
         private ScriptMetaDataParameter ParseParameterMetadata()
         {
@@ -169,13 +161,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (Current == null)
                 throw Error("Expected parameter value.");
 
-            // String
             if (Current is StringToken)
-            {
                 return UnquoteStringToken(Advance().Text);
-            }
 
-            // Number
             if (Current is NumberToken)
             {
                 string raw = Advance().Text;
@@ -191,23 +179,24 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 throw Error($"Invalid numeric parameter value '{raw}'.");
             }
 
-            // Boolean / null
-            if (Match("true"))
-                return true;
-
-            if (Match("false"))
-                return false;
-
-            if (Match("null"))
-                return null;
+            if (Match("true")) return true;
+            if (Match("false")) return false;
+            if (Match("null")) return null;
 
             throw Error("Unsupported parameter value.");
         }
 
-
         public List<Statement> Parse(Action<string> onError)
         {
-            return ParseScriptMetaData(onError).Statements;
+            try
+            {
+                return ParseScriptMetaData(onError).Statements;
+            }
+            catch (Exception ex)
+            {
+                onError(ex.Message);
+                return new List<Statement>();
+            }
         }
 
         private static string UnquoteStringToken(string raw)
@@ -225,6 +214,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // ==========================================
         // STATEMENTS
         // ==========================================
+
         private Statement ParseStatement()
         {
             if (Match("var"))
@@ -236,7 +226,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (Match("return"))
                 return ParseReturnStatement();
 
-            // Exit the entire macro
             if (Match("exit"))
                 return new ExitStatement();
 
@@ -246,6 +235,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (Match("while"))
                 return ParseWhileStatement();
 
+            if (Match("foreach"))
+                return ParseForEachStatement();
+
             if (Current is IdToken && Peek()?.Text == "=")
                 return ParseAssignment();
 
@@ -254,55 +246,55 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 Expression = ParseExpression()
             };
         }
-        //private Statement ParseStatement()
-        //{
-        //    // Variable declaration
-        //    if (Match("var"))
-        //        return ParseVariableDeclaration();
 
-        //    // User-defined function declaration
-        //    if (Match("function"))
-        //        return ParseFunctionDeclaration();
+        // ==========================================
+        // VARIABLE DECLARATION
+        // ==========================================
 
-        //    // Return from a user-defined function
-        //    if (Match("return"))
-        //        return ParseReturnStatement();
+        private Statement ParseVariableDeclaration()
+        {
+            if (Current is not IdToken)
+                throw Error("Expected variable name.");
 
-        //    // Conditional
-        //    if (Match("if"))
-        //        return ParseIfStatement();
+            string name = Advance().Text;
 
-        //    // While loop
-        //    if (Match("while"))
-        //        return ParseWhileStatement();
+            Expect("=");
 
-        //    // Assignment
-        //    if (Current is IdToken && Peek()?.Text == "=")
-        //        return ParseAssignment();
+            return new VariableDeclaration
+            {
+                Name = name,
+                Value = ParseExpression()
+            };
+        }
 
-        //    // Function call / expression
-        //    return new ExpressionStatement
-        //    {
-        //        Expression = ParseExpression()
-        //    };
-        //}
+        // ==========================================
+        // ASSIGNMENT
+        // ==========================================
+
+        private Statement ParseAssignment()
+        {
+            string name = Advance().Text;
+
+            Expect("=");
+
+            return new AssignmentStatement
+            {
+                Name = name,
+                Value = ParseExpression()
+            };
+        }
 
         // ==========================================
         // FUNCTION DECLARATIONS
         // ==========================================
 
-        // function FunctionName()
-        //     ...
-        // end function
-
         private FunctionDeclaration ParseFunctionDeclaration()
         {
-            if (Current is not IdToken nameToken)
+            if (Current is not IdToken)
                 throw Error("Expected function name.");
 
             string functionName = Advance().Text;
 
-            // Currently supports parameterless functions
             Expect("(");
             Expect(")");
 
@@ -311,10 +303,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 Name = functionName
             };
 
-            // Parse function body until "end function"
             while (Current != null && !IsEndFunction())
             {
-                function.BodyStatements?.Add(ParseStatement());
+                function.BodyStatements.Add(ParseStatement());
             }
 
             if (Current == null)
@@ -337,14 +328,18 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private bool IsEndFunction()
         {
-            return Is("end") &&
-                   Peek()?.Text.Equals(
-                       "function",
-                       StringComparison.OrdinalIgnoreCase) == true;
+            return Is("end") && IsNext("function");
+        }
+
+        private bool IsNext(string value)
+        {
+            return Peek()?.Text.Equals(
+                value,
+                StringComparison.OrdinalIgnoreCase) == true;
         }
 
         // ==========================================
-        // WHILE ... END WHILE (or END)
+        // WHILE ... END WHILE
         // ==========================================
 
         private WhileStatement ParseWhileStatement()
@@ -360,40 +355,52 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
 
             Expect("end");
-
-            // Support both "end while" and "end"
             Match("while");
 
             return statement;
         }
 
-        private Statement ParseVariableDeclaration()
+        // ==========================================
+        // FOREACH ... END FOREACH
+        // ==========================================
+
+        private ForEachStatement ParseForEachStatement()
         {
+            var statement = new ForEachStatement();
+
+            Expect("(");
+            Expect("var");
+
             if (Current is not IdToken)
-                throw Error("Expected variable name.");
+                throw Error("Expected foreach variable name.");
 
-            string name = Advance().Text;
+            statement.VariableName = Advance().Text;
 
-            Expect("=");
+            Expect("in");
 
-            return new VariableDeclaration
+            statement.Collection = ParseExpression();
+
+            Expect(")");
+
+            // Parse loop body, including nested statements.
+            while (Current != null && !IsEndForEach())
             {
-                Name = name,
-                Value = ParseExpression()
-            };
+                statement.BodyStatements.Add(ParseStatement());
+            }
+
+            if (Current == null)
+                throw Error(
+                    $"Foreach loop for '{statement.VariableName}' is missing 'end foreach'.");
+
+            Expect("end");
+            Expect("foreach");
+
+            return statement;
         }
 
-        private Statement ParseAssignment()
+        private bool IsEndForEach()
         {
-            string name = Advance().Text;
-
-            Expect("=");
-
-            return new AssignmentStatement
-            {
-                Name = name,
-                Value = ParseExpression()
-            };
+            return Is("end") && IsNext("foreach");
         }
 
         // ==========================================
@@ -408,22 +415,18 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             Expect("then");
 
-            // THEN block
             while (Current != null &&
                    !Is("else") &&
                    !Is("end"))
             {
-                statement.ThenStatements.Add(
-                    ParseStatement());
+                statement.ThenStatements.Add(ParseStatement());
             }
 
-            // ELSE block
             if (Match("else"))
             {
                 while (Current != null && !Is("end"))
                 {
-                    statement.ElseStatements.Add(
-                        ParseStatement());
+                    statement.ElseStatements.Add(ParseStatement());
                 }
             }
 
@@ -432,34 +435,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             return statement;
         }
-
-        // ==========================================
-        // EXPRESSIONS
-        // ==========================================
-
-        //private Expression ParseExpression()
-        //{
-        //    Expression left = ParsePrimary();
-
-        //    // Comparisons
-        //    if (Current is OperatorToken &&
-        //        IsComparisonOperator(Current.Text))
-        //    {
-        //        string op = Advance().Text;
-
-        //        Expression right = ParsePrimary();
-
-        //        return new BinaryExpression
-        //        {
-        //            Left = left,
-        //            Operator = op,
-        //            Right = right
-        //        };
-        //    }
-
-        //    return left;
-        //}
-
 
         // ==========================================
         // EXPRESSIONS
@@ -520,54 +495,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return left;
         }
 
-        private Expression ParseAdditiveExpression()
-        {
-            Expression left = ParseMultiplicativeExpression();
-
-            while (Current is OperatorToken &&
-                   (Current.Text == "+" || Current.Text == "-"))
-            {
-                string op = Advance().Text;
-
-                Expression right = ParseMultiplicativeExpression();
-
-                left = new BinaryExpression
-                {
-                    Left = left,
-                    Operator = op,
-                    Right = right
-                };
-            }
-
-            return left;
-        }
-
-        private Expression ParseMultiplicativeExpression()
-        {
-            Expression left = ParseUnaryExpression();
-
-            while (Current is OperatorToken &&
-                   (Current.Text == "*" ||
-                    Current.Text == "/" ||
-                    Current.Text == "%"))
-            {
-                string op = Advance().Text;
-
-                Expression right = ParseUnaryExpression();
-
-                left = new BinaryExpression
-                {
-                    Left = left,
-                    Operator = op,
-                    Right = right
-                };
-            }
-
-            return left;
-        }
-
-
-
         // ==========================================
         // COMPARISONS
         // ==========================================
@@ -604,6 +531,64 @@ namespace Cubase.Macro.Services.Scripts.Functions
                    op == "<=";
         }
 
+        // ==========================================
+        // ADDITION / SUBTRACTION
+        // ==========================================
+
+        private Expression ParseAdditiveExpression()
+        {
+            Expression left = ParseMultiplicativeExpression();
+
+            while (Current is OperatorToken &&
+                   (Current.Text == "+" || Current.Text == "-"))
+            {
+                string op = Advance().Text;
+
+                Expression right = ParseMultiplicativeExpression();
+
+                left = new BinaryExpression
+                {
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        // ==========================================
+        // MULTIPLICATION / DIVISION
+        // ==========================================
+
+        private Expression ParseMultiplicativeExpression()
+        {
+            Expression left = ParseUnaryExpression();
+
+            while (Current is OperatorToken &&
+                   (Current.Text == "*" ||
+                    Current.Text == "/" ||
+                    Current.Text == "%"))
+            {
+                string op = Advance().Text;
+
+                Expression right = ParseUnaryExpression();
+
+                left = new BinaryExpression
+                {
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        // ==========================================
+        // UNARY
+        // ==========================================
+
         private Expression ParseUnaryExpression()
         {
             if (Match("!"))
@@ -627,30 +612,35 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return ParsePrimary();
         }
 
+        // ==========================================
+        // PRIMARY EXPRESSIONS
+        // ==========================================
+
         private Expression ParsePrimary()
         {
             if (Current == null)
                 throw Error("Unexpected end of expression.");
 
+            Expression expression;
+
             // Parenthesised expression
             if (Match("("))
             {
-                Expression expression = ParseExpression();
-
+                expression = ParseExpression();
                 Expect(")");
 
-                return expression;
+                return ParsePostfixExpression(expression);
             }
 
             // String
             if (Current is StringToken)
             {
-                string value = UnquoteStringToken(Advance().Text);
-
-                return new LiteralExpression
+                expression = new LiteralExpression
                 {
-                    Value = value
+                    Value = UnquoteStringToken(Advance().Text)
                 };
+
+                return expression;
             }
 
             // Number
@@ -659,10 +649,10 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 string value = Advance().Text;
 
                 if (!double.TryParse(
-                        value,
-                        NumberStyles.Float,
-                        CultureInfo.InvariantCulture,
-                        out double number))
+                    value,
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out double number))
                 {
                     throw Error($"Invalid number '{value}'.");
                 }
@@ -673,7 +663,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 };
             }
 
-            // Keywords representing literal values
+            // Boolean / null
             if (Current is KeywordToken)
             {
                 if (Match("null"))
@@ -686,21 +676,48 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     return new LiteralExpression { Value = false };
             }
 
-            // Identifier: function or variable
+            // Identifier: function call or variable
             if (Current is IdToken)
             {
                 string name = Advance().Text;
 
                 if (Match("("))
-                    return ParseFunctionCall(name);
+                    expression = ParseFunctionCall(name);
+                else
+                    expression = new VariableExpression
+                    {
+                        Name = name
+                    };
 
-                return new VariableExpression
-                {
-                    Name = name
-                };
+                return ParsePostfixExpression(expression);
             }
 
             throw Error("Unexpected token in expression.");
+        }
+
+        // ==========================================
+        // POSTFIX EXPRESSIONS
+        // Member access: track.Type
+        // Chained access: track.Channel.Volume
+        // ==========================================
+
+        private Expression ParsePostfixExpression(Expression expression)
+        {
+            while (Match("."))
+            {
+                if (Current is not IdToken)
+                    throw Error("Expected member name after '.'.");
+
+                string memberName = Advance().Text;
+
+                expression = new MemberAccessExpression
+                {
+                    Target = expression,
+                    MemberName = memberName
+                };
+            }
+
+            return expression;
         }
 
         // ==========================================
@@ -714,7 +731,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 Name = name
             };
 
-            // Empty argument list
             if (Match(")"))
                 return call;
 

@@ -24,6 +24,9 @@
     public class AssignmentStatement : Statement
     {
         public string Name { get; set; }
+
+        public Expression? Target { get; set; }
+
         public Expression Value { get; set; }
     }
 
@@ -112,6 +115,23 @@
         public bool ShouldExit { get; set; }
 
         public object? ReturnValue { get; set; }
+    }
+
+    public class ForEachStatement : Statement
+    {
+        public string VariableName { get; set; }
+
+        public Expression Collection { get; set; }
+
+        public List<Statement> BodyStatements { get; set; } = new();
+    }
+
+    // track.Type or track.MixerChannel.Volume
+    public class MemberAccessExpression : Expression
+    {
+        public Expression Target { get; set; }
+
+        public string MemberName { get; set; }
     }
 
 }

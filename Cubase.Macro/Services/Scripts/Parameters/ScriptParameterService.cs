@@ -31,19 +31,28 @@ namespace Cubase.Macro.Services.Scripts.Parameters
             });
         }
 
+        public bool HaveParameter(string name)
+        {
+            return this.variables.Any(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public void AddFromScriptParameter(ScriptMetaDataParameter scriptMetaDataParameter)
+        {
+            if (!this.variables.HaveVariable(scriptMetaDataParameter.Name))
+            {
+                this.AddParameter(scriptMetaDataParameter.Name, scriptMetaDataParameter.Value, scriptMetaDataParameter.isPersisted);
+            }
+        }
+
         public void AddFromMetaData(ScriptInfo? metaData)
         {
             if (metaData != null && metaData.Parameters != null)
             {
                 foreach (var param in metaData.Parameters)
                 {
-                    if (!this.variables.HaveVariable(param.Name))
-                    {
-                        this.AddParameter(param.Name, param.Value, param.isPersisted);
-                    }
+                    this.AddFromScriptParameter(param);
                 }
             }
-
         }
 
 

@@ -19,7 +19,11 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             using LexicalParser parser = LexicalParserFactory.CreateFrom("""
                 standard comments
-                keywords 'var', 'if', 'then', 'else', 'end', 'null', 'while', 'true', 'false', 'and', 'or', 'not', 'exit', 'function', 'return', 'for', 'in', 'do', 'break', 'continue', 'switch', 'case', 'default', 'try', 'catch', 'finally', 'throw'
+                keywords 'var', 'if', 'then', 'else', 'end', 'null',
+                         'while', 'foreach', 'true', 'false', 'and', 'or',
+                         'not', 'exit', 'function', 'return', 'for', 'in',
+                         'do', 'break', 'continue', 'switch', 'case',
+                         'default', 'try', 'catch', 'finally', 'throw'
                 identifiers
                 numbers
                 double quoted strings

@@ -12,9 +12,15 @@ namespace Cubase.Macro.Forms.ScriptContext
 
         private readonly ScriptContextForm? scriptContextForm;
 
-        private readonly List<CubaseKeyCommand> macroScripts;
-
         private IScriptParameterService scriptParameterService;
+
+        private ScriptParametersListView scriptListView;
+
+        private IScriptLoader scriptLoader;
+
+        private List<CubaseKeyCommand> scripts;
+
+        private List<ScriptInfo> scriptList = new List<ScriptInfo>();
 
         private readonly MacroButton macroButton;
 
@@ -24,11 +30,12 @@ namespace Cubase.Macro.Forms.ScriptContext
                                    ScriptContextForm? scriptContextForm)
         {
             InitializeComponent();
-            this.macroScripts = scripts;
             this.serviceProvider = serviceProvider;
             this.macroButton = macroButton;
+            this.scripts = scripts;
             this.scriptContextForm = scriptContextForm;
             this.scriptParameterService = this.serviceProvider.GetService<IScriptParameterService>();
+            this.scriptLoader = this.serviceProvider.GetService<IScriptLoader>();
             this.CloseButton.Click += CloseButton_Click;
             this.Initialise();
         }
@@ -37,17 +44,36 @@ namespace Cubase.Macro.Forms.ScriptContext
         {
             this.MacroName.Text = $"{this.macroButton.Text} Parameters";
             this.ParameterContentPanel.Controls.Clear();
-            var scriptTable = new ScriptContextTableLayout(this.OnScriptParameterChanged, this.scriptParameterService);
-            this.ParameterContentPanel.Controls.Add(scriptTable);
-            var scriptLoader = this.serviceProvider.GetService<IScriptLoader>();
-            foreach (var scriptName in this.macroScripts)
+            this.scriptListView = new ScriptParametersListView(OnScriptParameterChanged);
+            this.ParameterContentPanel.Controls.Add(scriptListView);
+            foreach (var script in this.scripts)
             {
-                if (!string.IsNullOrEmpty(scriptName.ScriptPath))
+                if (!string.IsNullOrEmpty(script.ScriptPath))
                 {
-                    var scriptInfo = scriptLoader?.GetScriptFromFile(scriptName.ScriptPath, (e) => { });
-
-                    scriptTable.AddScript(scriptInfo);
+                    var scriptInfo = this.scriptLoader.GetScriptFromFile(script.ScriptPath, (e) => { });
+                    foreach (var param in scriptInfo.Parameters)
+                    {
+                        if (this.scriptParameterService.HaveParameter(param.Name))
+                        {
+                            param.Value = this.scriptParameterService.GetParameter(param.Name).Value;
+                        }
+                        else
+                        {
+                            this.scriptParameterService.AddFromScriptParameter(param);
+                        }
+                    }
+                    this.scriptList.Add(scriptInfo);
                 }
+            }
+            this.PopulateParameters();
+        }
+
+        private void PopulateParameters()
+        {
+            this.scriptListView.Clear();
+            foreach (var script in this.scriptList)
+            {
+                this.scriptListView.AddScript(script);
             }
         }
 
@@ -61,6 +87,7 @@ namespace Cubase.Macro.Forms.ScriptContext
                     this.scriptParameterService.Save();
                 }
             }
+            this.PopulateParameters();
         }
 
         private void CloseButton_Click(object? sender, EventArgs e)

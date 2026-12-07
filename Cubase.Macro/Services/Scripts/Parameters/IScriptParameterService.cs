@@ -8,7 +8,11 @@ namespace Cubase.Macro.Services.Scripts.Parameters
 
         LexVariable? GetParameter(string name);
 
+        bool HaveParameter(string name);
+
         void AddFromMetaData(ScriptInfo? metaData);
+
+        void AddFromScriptParameter(ScriptMetaDataParameter scriptMetaDataParameter);
 
         List<LexVariable>? GetScriptParameters(string scriptName);
 

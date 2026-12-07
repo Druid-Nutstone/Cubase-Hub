@@ -17,6 +17,8 @@ namespace Cubase.Macro.Services.Midi
 
         public TrackCollection TrackCollection { get; }
 
+        CubaseMidiResponseCollection ButtonStates { get; }
+
         public TransportLocationCollection TransportLocation { get; }
 
         TransportModel TransportModel { get; }
