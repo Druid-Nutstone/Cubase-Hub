@@ -8,7 +8,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 {
     public class MacroIntepreter : IMacroIntepreter
     {
-        private const int MaxLoopIterations = 1000;
+        private const int MaxLoopIterations = 100_000;
 
         private LexVariableCollection variables = new LexVariableCollection();
 

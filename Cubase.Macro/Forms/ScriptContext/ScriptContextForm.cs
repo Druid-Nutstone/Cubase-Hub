@@ -14,6 +14,7 @@ namespace Cubase.Macro.Forms.ScriptContext
             this.StartPosition = FormStartPosition.Manual;
             this.Location = new Point(macroButton.PointToScreen(Point.Empty).X + macroButton.Width, macroButton.PointToScreen(Point.Empty).Y);
             InitializeComponent();
+            this.KeyPreview = true;
             var scriptContextControl = new ScriptContextControl(scripts, serviceProvider, macroButton, this)
             {
                 Dock = DockStyle.Fill
@@ -21,6 +22,14 @@ namespace Cubase.Macro.Forms.ScriptContext
             this.Controls.Add(scriptContextControl);
         }
 
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode == Keys.Escape)
+            {
+                this.Close();
+            }
+        }
 
     }
 }
