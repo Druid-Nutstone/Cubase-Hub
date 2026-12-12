@@ -50,9 +50,7 @@ namespace Cubase.Macro.Forms.Main
             ButtonBack.Click += ButtonBack_Click;
             ButtonBack.HelpText = "Go Back To Previous Menu";
             ButtonClose.Click += ButtonClose_Click;
-            ButtonClose.HelpText = "Close Cubase Macro Completely";
-            ButtonMinimise.Click += ButtonMinimise_Click;
-            ButtonMinimise.HelpText = "Minimise Cubase Macro";
+            ButtonClose.HelpText = "Minimise Cubase Macro and Maximise Cubase";
             ButtonPositionCubase.Click += ButtonPositionCubase_Click;
             ButtonPositionCubase.HelpText = "Position Cubase";
             ButtonRefresh.Click += ButtonRefresh_Click;
@@ -156,12 +154,6 @@ namespace Cubase.Macro.Forms.Main
                 }
                 this.mainForm.ReloadConfiguration();
             });
-        }
-
-        private void ButtonMinimise_Click(object? sender, EventArgs e)
-        {
-            ActionMenuClick(this.ButtonMinimise, this.mainForm.Minimise);
-
         }
 
         private void ButtonPositionCubase_Click(object? sender, EventArgs e)
@@ -273,5 +265,6 @@ namespace Cubase.Macro.Forms.Main
                 this.menuCommonControl.AddMacro(macro, onMacroClicked);
             }
         }
+
     }
 }

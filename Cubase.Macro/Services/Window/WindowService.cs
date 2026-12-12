@@ -227,7 +227,7 @@ namespace Cubase.Macro.Services.Window
         {
             var cubaseHandle = this.FindCubaseMainWindow();
             if (cubaseHandle == IntPtr.Zero) return IntPtr.Zero;
-            var hwnd = Process.GetProcesses().FirstOrDefault(p => p.MainWindowTitle.StartsWith(this.configurationService.Configuration.CubaseProjectWindowName, StringComparison.OrdinalIgnoreCase) && p.MainWindowHandle == cubaseHandle)?.MainWindowHandle;
+            var hwnd = Process.GetProcesses().FirstOrDefault(p => p.MainWindowTitle.StartsWith(this.configurationService.Configuration.CubaseProjectWindowName, StringComparison.OrdinalIgnoreCase))?.MainWindowHandle;
             return hwnd ?? cubaseHandle;
         }
 

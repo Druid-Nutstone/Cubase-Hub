@@ -34,7 +34,6 @@
             ButtonRefresh = new Cubase.Macro.Forms.Main.Buttons.PictureButton();
             ButtonPositionCubase = new Cubase.Macro.Forms.Main.Buttons.PictureButton();
             ButtonBack = new Cubase.Macro.Forms.Main.Buttons.PictureButton();
-            ButtonMinimise = new Cubase.Macro.Forms.Main.Buttons.PictureButton();
             ButtonClose = new Cubase.Macro.Forms.Main.Buttons.PictureButton();
             MainPanel = new Panel();
             MenuSplitter = new Splitter();
@@ -43,7 +42,6 @@
             ((System.ComponentModel.ISupportInitialize)ButtonRefresh).BeginInit();
             ((System.ComponentModel.ISupportInitialize)ButtonPositionCubase).BeginInit();
             ((System.ComponentModel.ISupportInitialize)ButtonBack).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)ButtonMinimise).BeginInit();
             ((System.ComponentModel.ISupportInitialize)ButtonClose).BeginInit();
             SuspendLayout();
             // 
@@ -53,7 +51,6 @@
             NavPanel.Controls.Add(ButtonRefresh);
             NavPanel.Controls.Add(ButtonPositionCubase);
             NavPanel.Controls.Add(ButtonBack);
-            NavPanel.Controls.Add(ButtonMinimise);
             NavPanel.Controls.Add(ButtonClose);
             NavPanel.Dock = DockStyle.Top;
             NavPanel.Location = new Point(0, 0);
@@ -104,16 +101,6 @@
             ButtonBack.SizeMode = PictureBoxSizeMode.StretchImage;
             ButtonBack.TabIndex = 8;
             ButtonBack.TabStop = false;
-            // 
-            // ButtonMinimise
-            // 
-            ButtonMinimise.Image = (Image)resources.GetObject("ButtonMinimise.Image");
-            ButtonMinimise.Location = new Point(118, 3);
-            ButtonMinimise.Name = "ButtonMinimise";
-            ButtonMinimise.Size = new Size(32, 32);
-            ButtonMinimise.SizeMode = PictureBoxSizeMode.StretchImage;
-            ButtonMinimise.TabIndex = 7;
-            ButtonMinimise.TabStop = false;
             // 
             // ButtonClose
             // 
@@ -167,7 +154,6 @@
             ((System.ComponentModel.ISupportInitialize)ButtonRefresh).EndInit();
             ((System.ComponentModel.ISupportInitialize)ButtonPositionCubase).EndInit();
             ((System.ComponentModel.ISupportInitialize)ButtonBack).EndInit();
-            ((System.ComponentModel.ISupportInitialize)ButtonMinimise).EndInit();
             ((System.ComponentModel.ISupportInitialize)ButtonClose).EndInit();
             ResumeLayout(false);
         }
@@ -177,7 +163,6 @@
         private Panel NavPanel;
         private Panel MainPanel;
         private Buttons.PictureButton ButtonClose;
-        private Buttons.PictureButton ButtonMinimise;
         private Buttons.PictureButton ButtonBack;
         private Buttons.PictureButton ButtonPositionCubase;
         private Buttons.PictureButton ButtonRefresh;

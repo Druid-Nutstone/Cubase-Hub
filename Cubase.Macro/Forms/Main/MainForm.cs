@@ -68,7 +68,6 @@ namespace Cubase.Macro
 
         private readonly IRemoteMidiService remoteMidiService;
 
-
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool PositionCubaseWithMouse { get; set; } = true;
 
@@ -313,6 +312,12 @@ namespace Cubase.Macro
             // this.MaximiseCubase();
             base.OnFormClosing(e);
 
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            this.WaitForCubase();
         }
 
         protected override void OnResize(EventArgs e)
@@ -606,6 +611,41 @@ namespace Cubase.Macro
         public void ReloadScripts()
         {
             this.midiService.ReloadScripts();
+        }
+
+        private void WaitForCubase()
+        {
+            if (this.windowService != null)
+            {
+                if (!this.windowService.IsCubaseMainWindowActive())
+                {
+                    Task.Run(() =>
+                    {
+                        this.SetTopMost(true);
+                        while (!this.windowService.IsCubaseMainWindowActive())
+                        {
+                            Thread.Sleep(500);
+                        }
+                        this.PositionCubase();
+                        this.SetTopMost(false);
+                    });
+                }
+                else
+                {
+                    this.PositionCubase();
+                }
+            }
+        }
+
+        private void SetTopMost(bool value)
+        {
+            if (this.IsDisposed || !this.IsHandleCreated)
+                return;
+
+            if (this.InvokeRequired)
+                this.BeginInvoke(new Action(() => this.TopMost = value));
+            else
+                this.TopMost = value;
         }
     }
 }
