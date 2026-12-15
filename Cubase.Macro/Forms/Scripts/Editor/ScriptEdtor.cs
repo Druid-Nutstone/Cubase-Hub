@@ -156,15 +156,15 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         }
 
         private static readonly Regex BlockOpenRegex = new(
-            @"^\s*(?:if\b.*\bthen\b\s*(?!.*\bend\s+if\b)|while\b|function\b)",
+            @"^\s*(?:if\b.*\bthen\b\s*(?!.*\bend\s+if\b)|while\b|foreach\b|function\b)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex BlockDedenterRegex = new(
-            @"^\s*(?:else\b|end\s+(?:if|while|function)\b)",
+            @"^\s*(?:else\b|end\s+(?:if|while|foreach|function)\b)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex BlockCloseRegex = new(
-            @"^\s*end\s+(?:if|while|function)\b",
+            @"^\s*end\s+(?:if|while|foreach|function)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         // ==========================================

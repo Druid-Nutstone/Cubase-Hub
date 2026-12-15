@@ -1,11 +1,15 @@
 ﻿using Cubase.Macro.Common.Models;
+using Cubase.Macro.Models;
 
 namespace Cubase.Macro.Services.Scripts.MainService
 {
     // cubase macro language (cl) services 
     public interface IScriptService
     {
-        bool RunScript(string text, Action<string> onError, Action<string> onProgress);
+        ScriptResult RunScript(string text, Action<string> onError, Action<string> onProgress);
+
+        ScriptResult DebugScript(string text, Action<string> onError,
+                              Action<string> onProgress);
 
         bool RunScriptFromFileName(string fileName, Action<string> onError, Action<string> onProgress);
 

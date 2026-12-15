@@ -1,18 +1,32 @@
-﻿
-using Cubase.Macro.Common.Models;
+﻿using Cubase.Macro.Common.Models;
 using Cubase.Macro.Services.Scripts.Parameters;
 using Microsoft.Extensions.Logging;
+using System.Collections;
 using System.Globalization;
+using System.Reflection;
 
 namespace Cubase.Macro.Services.Scripts.Functions
 {
+    // Runtime closure representing a parsed LambdaExpression: item => item.Name == "Audio"
+    public sealed class ScriptLambda
+    {
+        public string ParameterName { get; }
+        public Expression Body { get; }
+
+        public ScriptLambda(string parameterName, Expression body)
+        {
+            ParameterName = parameterName;
+            Body = body;
+        }
+    }
+
     public class MacroIntepreter : IMacroIntepreter
     {
         private const int MaxLoopIterations = 100_000;
 
         private LexVariableCollection variables = new LexVariableCollection();
 
-        private readonly IScriptFunctionService functionService;
+        private IScriptFunctionService functionService;
 
         private readonly IScriptParameterService scriptParameterService;
 
@@ -30,6 +44,10 @@ namespace Cubase.Macro.Services.Scripts.Functions
         private ILogger<MacroIntepreter> log;
 
         private string scriptName = string.Empty;
+
+        public List<string> DebugLog { get; private set; } = [];
+
+        public List<string> ScriptLog { get; private set; } = [];
 
         public MacroIntepreter(IScriptFunctionService functionService,
                                ILogger<MacroIntepreter> logger,
@@ -50,6 +68,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
             Action<string> onProgress,
             ScriptInfo? scriptInfo)
         {
+            this.DebugLog = new List<string>();
+            this.ScriptLog = new List<string>();
             this.exitRequested = false;
             this.temporaryVariableCounter = 0;
 
@@ -66,7 +86,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             {
                 this.scriptParameterService.AddFromMetaData(scriptInfo);
             }
-            ;
 
             this.OnError = err =>
             {
@@ -207,14 +226,15 @@ namespace Cubase.Macro.Services.Scripts.Functions
                             return result;
 
                         break;
-                    case ForEachStatement forEachStatement:
 
+                    case ForEachStatement forEachStatement:
                         result = ProcessForEachStatement(forEachStatement);
 
                         if (result.ShouldReturn || result.ShouldExit)
                             return result;
 
                         break;
+
                     case null:
                         OnError("Statement is null in macro");
                         break;
@@ -282,6 +302,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             return new ExecutionResult();
         }
+
         // ==========================================
         // FOREACH STATEMENT
         // ==========================================
@@ -300,7 +321,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 return new ExecutionResult();
             }
 
-            if (collection is not System.Collections.IEnumerable enumerable)
+            if (collection is not IEnumerable enumerable || collection is string)
             {
                 OnError(
                     $"Foreach expression must be a collection. " +
@@ -330,6 +351,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                 // Assign the current collection item.
                 loopVariable.Value = item;
+                loopVariable.ValueType = item?.GetType().ToString()
+                                         ?? typeof(object).ToString();
 
                 Log(
                     $"Foreach '{forEachStatement.VariableName}' = {item}");
@@ -348,6 +371,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             return new ExecutionResult();
         }
+
         // ==========================================
         // EXPRESSIONS
         // ==========================================
@@ -378,13 +402,222 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 MemberAccessExpression memberAccess =>
                     ProcessMemberAccessExpression(memberAccess),
 
+                LambdaExpression lambda =>
+                    new ScriptLambda(lambda.ParameterName, lambda.Body),
+
+                CollectionMethodCallExpression methodCall =>
+                    ProcessCollectionMethodCallExpression(methodCall),
+
                 _ => null
             };
         }
 
         // ==========================================
+        // LAMBDA & COLLECTION METHODS
+        // ==========================================
+
+        private object? InvokeLambda(ScriptLambda lambda, object? item)
+        {
+            var existing = variables.GetVariableByName(lambda.ParameterName);
+            bool existedBefore = existing != null;
+            object? previousValue = existing?.Value;
+            string previousType = existing?.ValueType ?? typeof(object).ToString();
+
+            var paramVar = existing ?? variables.AddVariable(lambda.ParameterName);
+            paramVar.Value = item;
+            paramVar.ValueType = item?.GetType().ToString() ?? typeof(object).ToString();
+
+            try
+            {
+                return EvaluateExpression(lambda.Body);
+            }
+            finally
+            {
+                if (existedBefore)
+                {
+                    paramVar.Value = previousValue;
+                    paramVar.ValueType = previousType;
+                }
+                else
+                {
+                    paramVar.Value = null;
+                    paramVar.ValueType = typeof(object).ToString();
+                }
+            }
+        }
+
+        private ScriptLambda? TryGetLambdaArgument(
+            CollectionMethodCallExpression call,
+            int index,
+            string methodName)
+        {
+            if (call.Arguments.Count <= index)
+            {
+                OnError($"Method '{methodName}' requires a lambda argument.");
+                return null;
+            }
+
+            object? argValue = EvaluateExpression(call.Arguments[index]);
+            if (argValue is ScriptLambda lambda)
+                return lambda;
+
+            OnError($"Argument {index + 1} of '{methodName}' must be a lambda expression.");
+            return null;
+        }
+
+        private object? ProcessCollectionMethodCallExpression(
+            CollectionMethodCallExpression call)
+        {
+            object? target = EvaluateExpression(call.Target);
+
+            if (target == null)
+            {
+                OnError($"Cannot call '.{call.MethodName}(...)' on a null collection.");
+                return null;
+            }
+
+            if (target is not IEnumerable enumerable || target is string)
+            {
+                OnError(
+                    $"Target of '.{call.MethodName}(...)' must be a collection. " +
+                    $"Received '{target.GetType().Name}'.");
+                return null;
+            }
+
+            var items = enumerable.Cast<object?>().ToList();
+            string method = call.MethodName.ToLowerInvariant();
+
+            switch (method)
+            {
+                case "where":
+                    {
+                        var predicate = TryGetLambdaArgument(call, 0, "Where");
+                        if (predicate == null) return null;
+
+                        var result = new List<object?>();
+                        foreach (var item in items)
+                        {
+                            if (IsTruthy(InvokeLambda(predicate, item)))
+                                result.Add(item);
+                        }
+
+                        Log($"Where() matched {result.Count} of {items.Count} items.");
+                        return result;
+                    }
+
+                case "select":
+                    {
+                        var selector = TryGetLambdaArgument(call, 0, "Select");
+                        if (selector == null) return null;
+
+                        var result = new List<object?>();
+                        foreach (var item in items)
+                        {
+                            result.Add(InvokeLambda(selector, item));
+                        }
+
+                        Log($"Select() projected {result.Count} items.");
+                        return result;
+                    }
+
+                case "firstordefault":
+                    {
+                        if (call.Arguments.Count == 0)
+                            return items.FirstOrDefault();
+
+                        var predicate = TryGetLambdaArgument(call, 0, "FirstOrDefault");
+                        if (predicate == null) return null;
+
+                        foreach (var item in items)
+                        {
+                            if (IsTruthy(InvokeLambda(predicate, item)))
+                                return item;
+                        }
+
+                        return null;
+                    }
+
+                case "any":
+                    {
+                        if (call.Arguments.Count == 0)
+                            return items.Count > 0;
+
+                        var predicate = TryGetLambdaArgument(call, 0, "Any");
+                        if (predicate == null) return false;
+
+                        foreach (var item in items)
+                        {
+                            if (IsTruthy(InvokeLambda(predicate, item)))
+                                return true;
+                        }
+
+                        return false;
+                    }
+
+                case "all":
+                    {
+                        var predicate = TryGetLambdaArgument(call, 0, "All");
+                        if (predicate == null) return false;
+
+                        foreach (var item in items)
+                        {
+                            if (!IsTruthy(InvokeLambda(predicate, item)))
+                                return false;
+                        }
+
+                        return true;
+                    }
+
+                case "count":
+                    {
+                        if (call.Arguments.Count == 0)
+                            return (double)items.Count;
+
+                        var predicate = TryGetLambdaArgument(call, 0, "Count");
+                        if (predicate == null) return (double)0;
+
+                        int count = 0;
+                        foreach (var item in items)
+                        {
+                            if (IsTruthy(InvokeLambda(predicate, item)))
+                                count++;
+                        }
+
+                        return (double)count;
+                    }
+
+                default:
+                    OnError($"Unsupported collection method '{call.MethodName}'.");
+                    return null;
+            }
+        }
+
+        // ==========================================
         // FUNCTION CALLS
         // ==========================================
+
+        private FunctionCallExpression MaterializeArguments(FunctionCallExpression call)
+        {
+            var resolvedArgs = new List<Expression>(call.Arguments.Count);
+
+            foreach (var arg in call.Arguments)
+            {
+                if (arg is LiteralExpression || arg is VariableExpression)
+                {
+                    resolvedArgs.Add(arg);
+                    continue;
+                }
+
+                object? evaluated = EvaluateExpression(arg);
+                resolvedArgs.Add(new LiteralExpression { Value = evaluated });
+            }
+
+            return new FunctionCallExpression
+            {
+                Name = call.Name,
+                Arguments = resolvedArgs
+            };
+        }
 
         private object? ProcessFunctionCallExpression(
             FunctionCallExpression functionCall,
@@ -404,14 +637,19 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 Log($"Executing user-defined function '{functionCall.Name}' which returned {returnValue}");
                 return returnValue;
             }
+
             Log($"Executing FunctionService Function '{functionCall.Name}' with variable Name:{targetVariable?.Name} Value:{targetVariable?.Value} Type:{targetVariable?.ValueType} ");
+
+            var materializedCall = MaterializeArguments(functionCall);
+
             // Otherwise execute a built-in Cubase function.
             var result = functionService.ExecuteFunction(
-                functionCall,
+                materializedCall,
                 OnError,
                 OnProgress,
                 variables,
-                targetVariable);
+                targetVariable,
+                ScriptLog);
 
             if (targetVariable != null)
                 targetVariable.Value = result;
@@ -469,6 +707,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 _ => true
             };
         }
+
         // ==========================================
         // MEMBER ACCESS
         // ==========================================
@@ -490,7 +729,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             Type type = target.GetType();
 
             // Support dictionaries.
-            if (target is System.Collections.IDictionary dictionary)
+            if (target is IDictionary dictionary)
             {
                 if (dictionary.Contains(expression.MemberName))
                     return dictionary[expression.MemberName];
@@ -504,41 +743,29 @@ namespace Cubase.Macro.Services.Scripts.Functions
             // Look for a public instance property.
             var property = type.GetProperty(
                 expression.MemberName,
-                System.Reflection.BindingFlags.Public |
-                System.Reflection.BindingFlags.Instance |
-                System.Reflection.BindingFlags.IgnoreCase);
+                BindingFlags.Public |
+                BindingFlags.Instance |
+                BindingFlags.IgnoreCase);
 
             if (property != null)
             {
-                // remove this after testing !!!
+                if (!property.CanRead)
+                {
+                    OnError($"Property '{expression.MemberName}' is not readable.");
+                    return null;
+                }
 
                 var value = property.GetValue(target);
-
-                Log($"Member access: {type.Name}.{property.Name} = " +
-                    $"{value ?? "<null>"}");
-
-                if (property.CanRead)
-                    return value;
-
-                OnError($"Property '{expression.MemberName}' is not readable.");
-                return null;
-
-                // ADD THIS AFTER TESTING 
-                //if (property.CanRead)
-                //    return property.GetValue(target);
-
-                //OnError(
-                //    $"Property '{expression.MemberName}' is not readable.");
-
-                //return null;
+                Log($"Member access: {type.Name}.{property.Name} = {value ?? "<null>"}");
+                return value;
             }
 
             // Look for a public instance field.
             var field = type.GetField(
                 expression.MemberName,
-                System.Reflection.BindingFlags.Public |
-                System.Reflection.BindingFlags.Instance |
-                System.Reflection.BindingFlags.IgnoreCase);
+                BindingFlags.Public |
+                BindingFlags.Instance |
+                BindingFlags.IgnoreCase);
 
             if (field != null)
                 return field.GetValue(target);
@@ -548,6 +775,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             return null;
         }
+
         // ==========================================
         // BINARY EXPRESSIONS
         // ==========================================
@@ -579,6 +807,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
             {
                 // Arithmetic
                 case "+":
+                    if (left is string || right is string)
+                        return $"{left}{right}";
+
                     return ConvertToDouble(left) + ConvertToDouble(right);
 
                 case "-":
@@ -638,64 +869,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
         }
 
-        //private bool ProcessBinaryExpression(BinaryExpression binaryExpression)
-        //{
-        //    Log($"Evaluating binary expression: {binaryExpression.Left} {binaryExpression.Operator} {binaryExpression.Right}");
-        //    // Logical AND
-        //    if (binaryExpression.Operator == "&&" ||
-        //        binaryExpression.Operator.Equals(
-        //            "and", StringComparison.OrdinalIgnoreCase))
-        //    {
-        //        return EvaluateCondition(binaryExpression.Left) &&
-        //               EvaluateCondition(binaryExpression.Right);
-        //    }
-
-        //    // Logical OR
-        //    if (binaryExpression.Operator == "||" ||
-        //        binaryExpression.Operator.Equals(
-        //            "or", StringComparison.OrdinalIgnoreCase))
-        //    {
-        //        return EvaluateCondition(binaryExpression.Left) ||
-        //               EvaluateCondition(binaryExpression.Right);
-        //    }
-
-        //    object? left = EvaluateExpression(
-        //        binaryExpression.Left);
-
-        //    object? right = EvaluateExpression(
-        //        binaryExpression.Right);
-
-        //    switch (binaryExpression.Operator)
-        //    {
-        //        case "==":
-        //            return Equals(left, right);
-
-        //        case "!=":
-        //            return !Equals(left, right);
-
-        //        case ">":
-        //            return ConvertToDouble(left) >
-        //                   ConvertToDouble(right);
-
-        //        case "<":
-        //            return ConvertToDouble(left) <
-        //                   ConvertToDouble(right);
-
-        //        case "<=":
-        //            return ConvertToDouble(left) <=
-        //                   ConvertToDouble(right);
-
-        //        case ">=":
-        //            return ConvertToDouble(left) >=
-        //                   ConvertToDouble(right);
-
-        //        default:
-        //            OnError(
-        //                $"Unsupported operator '{binaryExpression.Operator}'.");
-
-        //            return false;
-        //    }
-        //}
         private bool AreEqual(object? left, object? right)
         {
             if (left == null || right == null)
@@ -727,6 +900,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 _ => false
             };
         }
+
         private object? ProcessUnaryExpression(UnaryExpression expression)
         {
             var value = EvaluateExpression(expression.Operand);
@@ -785,8 +959,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return lexVar.Value;
         }
 
-
-
         // ==========================================
         // LOGGING
         // ==========================================
@@ -794,7 +966,12 @@ namespace Cubase.Macro.Services.Scripts.Functions
         private void Log(string message)
         {
             log.LogInformation($"[{scriptName}] {message}");
+            this.DebugLog.Add($"{DateTime.Now.TimeOfDay.ToString()} {scriptName} {message}");
         }
 
+        public void InitialiseSytaxChecking()
+        {
+            this.functionService = new MockFunctionService();
+        }
     }
 }

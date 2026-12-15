@@ -6,7 +6,12 @@ namespace Cubase.Macro.Services.Scripts.Functions
     {
         IEnumerable<string> Functions { get; }
 
-        object ExecuteFunction(FunctionCallExpression functionCall, Action<string> onError, Action<string> onProgress, LexVariableCollection allVariables, LexVariable? variable = null);
+        object ExecuteFunction(FunctionCallExpression functionCall,
+                               Action<string> onError,
+                               Action<string> onProgress,
+                               LexVariableCollection allVariables,
+                               LexVariable? variable = null,
+                               List<string>? scriptLog = null);
 
         CubaseScriptCommandCollection GetScriptCommandsInfo();
         CubaseKeyCommandCollection GetMidiCommands();

@@ -33,6 +33,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private LexVariableCollection AllVariables;
 
+        private List<string>? scriptLog;
+
         private int delayBetweenCommands = 100; // default to 100 milliseconds between each command or midi call
 
         private bool midiInitialised = false;
@@ -75,8 +77,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             this.midiService = midiService;
             this.scriptLoader = scriptLoader;
             this.scriptParameterService = scriptParameterService;
-
-
         }
 
         public CubaseScriptCommandCollection GetScriptCommandsInfo()
@@ -101,8 +101,14 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return methodInfoCollection;
         }
 
-        public object ExecuteFunction(FunctionCallExpression functionCall, Action<string> onError, Action<string> onProgress, LexVariableCollection allVariables, LexVariable? variable = null)
+        public object ExecuteFunction(FunctionCallExpression functionCall,
+                                      Action<string> onError,
+                                      Action<string> onProgress,
+                                      LexVariableCollection allVariables,
+                                      LexVariable? variable = null,
+                                      List<string>? scriptLog = null)
         {
+            this.scriptLog = scriptLog;
             this.InitialiseMidiCommands();
             this.AllVariables = allVariables;
             this.OnError = onError;
@@ -635,6 +641,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             var args = this.GetFunctionArgumentsAsString(functionCall);
             var logText = string.Join(' ', args.ToArray());
             this.AddLog(logText, "FromScript");
+            this.LogScript(logText);
             SetVariableToTrueOrFalse(variable, true);
             return true;
         }
@@ -644,9 +651,18 @@ namespace Cubase.Macro.Services.Scripts.Functions
         {
             var args = this.GetFunctionArgumentsAsString(functionCall);
             var logText = string.Join(' ', args.ToArray());
+            this.LogScript(logText);
             this.OnError?.Invoke(logText);
             SetVariableToTrueOrFalse(variable, true);
             return true;
+        }
+
+        private void LogScript(string msg)
+        {
+            if (this.scriptLog != null)
+            {
+                this.scriptLog.Add($"{DateTime.Now.TimeOfDay.ToString()} SCRIPTLOG - {msg}");
+            }
         }
 
 

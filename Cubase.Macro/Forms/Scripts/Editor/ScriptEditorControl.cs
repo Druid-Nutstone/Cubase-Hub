@@ -1,4 +1,5 @@
-﻿using Cubase.Macro.Services.Scripts.MainService;
+﻿using Cubase.Macro.Models;
+using Cubase.Macro.Services.Scripts.MainService;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cubase.Macro.Forms.Scripts.Editor
@@ -42,11 +43,24 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.OnMessage("Running Script ..");
             try
             {
-                this.scriptRunner.RunScript(this.GetScriptContent(), (err) =>
+                ScriptResult? scriptResult = null;
+                if (this.SyntaxCheck.Checked)
                 {
-                    MessageBox.Show($"Script Failed. {Environment.NewLine} {err}");
-                    this.OnError(err);
-                }, OnMessage);
+                    scriptResult = this.scriptRunner.DebugScript(this.GetScriptContent(), (err) =>
+                    {
+                        MessageBox.Show($"Script Failed. {Environment.NewLine} {err}");
+                        this.OnError(err);
+                    }, OnMessage);
+                }
+                else
+                {
+                    scriptResult = this.scriptRunner.RunScript(this.GetScriptContent(), (err) =>
+                    {
+                        MessageBox.Show($"Script Failed. {Environment.NewLine} {err}");
+                        this.OnError(err);
+                    }, OnMessage);
+                }
+                this.ScriptResult.InitialiseScriptResult(scriptResult);
             }
             catch (Exception ex)
             {
@@ -55,18 +69,19 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             }
         }
 
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+        }
+
         private void OnError(string errText)
         {
-            this.ErrorMessage.ForeColor = Color.IndianRed;
-            this.ErrorMessage.Text = errText;
-            this.ErrorMessage.Refresh();
+            this.ScriptResult.UpdateMessage(errText, true);
         }
 
         private void OnMessage(string msgText)
         {
-            this.ErrorMessage.ForeColor = Color.Green;
-            this.ErrorMessage.Text = msgText;
-            this.ErrorMessage.Refresh();
+            this.ScriptResult.UpdateMessage(msgText, false);
         }
 
         public string GetScriptContent()

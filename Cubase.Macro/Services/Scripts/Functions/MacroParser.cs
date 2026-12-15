@@ -676,10 +676,21 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     return new LiteralExpression { Value = false };
             }
 
-            // Identifier: function call or variable
+            // Identifier: lambda parameter, function call or variable.
+            // Lambda syntax: item => item.Name == "Audio"
             if (Current is IdToken)
             {
                 string name = Advance().Text;
+
+                // Check for a lambda before interpreting this as a variable.
+                if (Match("=>"))
+                {
+                    return new LambdaExpression
+                    {
+                        ParameterName = name,
+                        Body = ParseExpression()
+                    };
+                }
 
                 if (Match("("))
                     expression = ParseFunctionCall(name);
@@ -710,6 +721,22 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                 string memberName = Advance().Text;
 
+                // A member followed by '(' is a method call:
+                // tracks.Where(...) or tracks.Select(...).
+                if (Match("("))
+                {
+                    expression = new CollectionMethodCallExpression
+                    {
+                        Target = expression,
+                        MethodName = memberName,
+                        Arguments = ParseArgumentList()
+                    };
+
+                    continue;
+                }
+
+                // Otherwise this is ordinary property/field access:
+                // track.Name or track.Channel.Volume.
                 expression = new MemberAccessExpression
                 {
                     Target = expression,
@@ -726,23 +753,32 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private Expression ParseFunctionCall(string name)
         {
-            var call = new FunctionCallExpression
+            return new FunctionCallExpression
             {
-                Name = name
+                Name = name,
+                Arguments = ParseArgumentList()
             };
+        }
+
+        // Parses arguments after the opening '(' has already been consumed.
+        // Used by both normal function calls and collection method calls.
+        private List<Expression> ParseArgumentList()
+        {
+            var arguments = new List<Expression>();
 
             if (Match(")"))
-                return call;
+                return arguments;
 
             do
             {
-                call.Arguments.Add(ParseExpression());
+                arguments.Add(ParseExpression());
 
             } while (Match(","));
 
             Expect(")");
 
-            return call;
+            return arguments;
         }
     }
 }
+

@@ -29,60 +29,38 @@
         private void InitializeComponent()
         {
             panel1 = new Panel();
-            RunScript = new Button();
-            MainPanel = new Panel();
-            panel2 = new Panel();
-            ErrorMessage = new Label();
+            SyntaxCheck = new CheckBox();
             NewScript = new Button();
+            RunScript = new Button();
+            ScriptResultPanel = new Panel();
+            ScriptResult = new ScriptResultControl();
+            splitter1 = new Splitter();
+            MainPanel = new Panel();
             panel1.SuspendLayout();
-            panel2.SuspendLayout();
+            ScriptResultPanel.SuspendLayout();
             SuspendLayout();
             // 
             // panel1
             // 
+            panel1.Controls.Add(SyntaxCheck);
             panel1.Controls.Add(NewScript);
             panel1.Controls.Add(RunScript);
             panel1.Dock = DockStyle.Top;
             panel1.Location = new Point(0, 0);
             panel1.Name = "panel1";
-            panel1.Size = new Size(474, 42);
+            panel1.Size = new Size(1030, 42);
             panel1.TabIndex = 0;
             // 
-            // RunScript
+            // SyntaxCheck
             // 
-            RunScript.Location = new Point(17, 7);
-            RunScript.Name = "RunScript";
-            RunScript.Size = new Size(94, 29);
-            RunScript.TabIndex = 0;
-            RunScript.Text = "▶ Run";
-            RunScript.UseVisualStyleBackColor = true;
-            // 
-            // MainPanel
-            // 
-            MainPanel.Dock = DockStyle.Fill;
-            MainPanel.Location = new Point(0, 42);
-            MainPanel.Name = "MainPanel";
-            MainPanel.Size = new Size(474, 173);
-            MainPanel.TabIndex = 2;
-            // 
-            // panel2
-            // 
-            panel2.Controls.Add(ErrorMessage);
-            panel2.Dock = DockStyle.Bottom;
-            panel2.Location = new Point(0, 215);
-            panel2.Name = "panel2";
-            panel2.Size = new Size(474, 40);
-            panel2.TabIndex = 1;
-            // 
-            // ErrorMessage
-            // 
-            ErrorMessage.AutoSize = true;
-            ErrorMessage.ForeColor = Color.IndianRed;
-            ErrorMessage.Location = new Point(12, 10);
-            ErrorMessage.Name = "ErrorMessage";
-            ErrorMessage.Size = new Size(51, 20);
-            ErrorMessage.TabIndex = 0;
-            ErrorMessage.Text = "[error]";
+            SyntaxCheck.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            SyntaxCheck.AutoSize = true;
+            SyntaxCheck.Location = new Point(900, 10);
+            SyntaxCheck.Name = "SyntaxCheck";
+            SyntaxCheck.Size = new Size(117, 24);
+            SyntaxCheck.TabIndex = 2;
+            SyntaxCheck.Text = "Syntax Check";
+            SyntaxCheck.UseVisualStyleBackColor = true;
             // 
             // NewScript
             // 
@@ -93,28 +71,74 @@
             NewScript.Text = "＋New Script ";
             NewScript.UseVisualStyleBackColor = true;
             // 
+            // RunScript
+            // 
+            RunScript.Location = new Point(17, 7);
+            RunScript.Name = "RunScript";
+            RunScript.Size = new Size(94, 29);
+            RunScript.TabIndex = 0;
+            RunScript.Text = "▶ Run";
+            RunScript.UseVisualStyleBackColor = true;
+            // 
+            // ScriptResultPanel
+            // 
+            ScriptResultPanel.Controls.Add(ScriptResult);
+            ScriptResultPanel.Dock = DockStyle.Bottom;
+            ScriptResultPanel.Location = new Point(0, 237);
+            ScriptResultPanel.Name = "ScriptResultPanel";
+            ScriptResultPanel.Size = new Size(1030, 223);
+            ScriptResultPanel.TabIndex = 1;
+            // 
+            // ScriptResult
+            // 
+            ScriptResult.Dock = DockStyle.Fill;
+            ScriptResult.Location = new Point(0, 0);
+            ScriptResult.Name = "ScriptResult";
+            ScriptResult.Size = new Size(1030, 223);
+            ScriptResult.TabIndex = 0;
+            // 
+            // splitter1
+            // 
+            splitter1.Dock = DockStyle.Bottom;
+            splitter1.Location = new Point(0, 234);
+            splitter1.Name = "splitter1";
+            splitter1.Size = new Size(1030, 3);
+            splitter1.TabIndex = 2;
+            splitter1.TabStop = false;
+            // 
+            // MainPanel
+            // 
+            MainPanel.Dock = DockStyle.Fill;
+            MainPanel.Location = new Point(0, 42);
+            MainPanel.Name = "MainPanel";
+            MainPanel.Size = new Size(1030, 192);
+            MainPanel.TabIndex = 3;
+            // 
             // ScriptEditorControl
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(MainPanel);
-            Controls.Add(panel2);
+            Controls.Add(splitter1);
+            Controls.Add(ScriptResultPanel);
             Controls.Add(panel1);
             Name = "ScriptEditorControl";
-            Size = new Size(474, 255);
+            Size = new Size(1030, 460);
             panel1.ResumeLayout(false);
-            panel2.ResumeLayout(false);
-            panel2.PerformLayout();
+            panel1.PerformLayout();
+            ScriptResultPanel.ResumeLayout(false);
             ResumeLayout(false);
         }
 
         #endregion
 
         private Panel panel1;
-        private Panel MainPanel;
-        private Panel panel2;
-        private Label ErrorMessage;
+        private Panel ScriptResultPanel;
         private Button RunScript;
         private Button NewScript;
+        private Splitter splitter1;
+        private Panel MainPanel;
+        private ScriptResultControl ScriptResult;
+        private CheckBox SyntaxCheck;
     }
 }

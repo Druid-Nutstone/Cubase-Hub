@@ -1,4 +1,5 @@
 ﻿using Cubase.Macro.Common.Models;
+using Cubase.Macro.Models;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.Scripts.Functions;
 using Cubase.Macro.Services.Window;
@@ -50,28 +51,55 @@ namespace Cubase.Macro.Services.Scripts.MainService
             return this.functionService.GetScriptCommandsInfo();
         }
 
-        public bool RunScript(string text, Action<string> onError, Action<string> onProgress)
+        public ScriptResult DebugScript(string text, Action<string> onError,
+                              Action<string> onProgress)
+        {
+            var statements = this.scriptLoader.LoadScriptFromText(text, onError, onProgress, out ScriptInfo? scriptInfo);
+            if (statements != null)
+            {
+                try
+                {
+                    this.intepreter.InitialiseSytaxChecking();
+                    var result = this.intepreter.ProcessStatements(statements, onError, onProgress, scriptInfo);
+                    return !result ? ScriptResult.CreateError(this.intepreter.DebugLog, this.intepreter.ScriptLog)
+                                   : ScriptResult.Create(this.intepreter.DebugLog, this.intepreter.ScriptLog);
+                }
+                catch (Exception ex)
+                {
+                    this.intepreter.DebugLog.Add(ex.Message);
+                    // onError.Invoke($"Error parsing script: {ex.Message}");
+                    return ScriptResult.CreateError(this.intepreter.DebugLog, this.intepreter.ScriptLog);
+                }
+            }
+            return ScriptResult.CreateError();
+        }
+
+        public ScriptResult RunScript(string text,
+                              Action<string> onError,
+                              Action<string> onProgress)
         {
             onProgress("Checking Envrionment ..");
             if (!this.PreFlightChecks(onError))
             {
-                return false;
+                return ScriptResult.CreateError();
             }
             var statements = this.scriptLoader.LoadScriptFromText(text, onError, onProgress, out ScriptInfo? scriptInfo);
             if (statements != null)
             {
                 try
                 {
-                    this.intepreter.ProcessStatements(statements, onError, onProgress, scriptInfo);
-                    return true;
+                    var result = this.intepreter.ProcessStatements(statements, onError, onProgress, scriptInfo);
+                    return !result ? ScriptResult.CreateError(this.intepreter.DebugLog, this.intepreter.ScriptLog)
+                                   : ScriptResult.Create(this.intepreter.DebugLog, this.intepreter.ScriptLog);
                 }
                 catch (Exception ex)
                 {
+                    this.intepreter.DebugLog.Add(ex.Message);
                     onError.Invoke($"Error parsing script: {ex.Message}");
-                    return false;
+                    return ScriptResult.CreateError(this.intepreter.DebugLog, this.intepreter.ScriptLog);
                 }
             }
-            return false;
+            return ScriptResult.CreateError();
         }
 
         private bool PreFlightChecks(Action<string> onError)
@@ -134,6 +162,10 @@ namespace Cubase.Macro.Services.Scripts.MainService
                 });
                 tsk.Wait();
             }
+            if (!isInitialised)
+            {
+                onError.Invoke("Could not initialise the midi connection");
+            }
             return isInitialised;
         }
 
@@ -161,5 +193,7 @@ namespace Cubase.Macro.Services.Scripts.MainService
             }
 
         }
+
+
     }
 }

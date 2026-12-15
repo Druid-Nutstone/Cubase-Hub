@@ -47,7 +47,7 @@
             menuStrip1.Items.AddRange(new ToolStripItem[] { fileToolStripMenuItem, importToolStripMenuItem, OpenScriptFolder });
             menuStrip1.Location = new Point(0, 0);
             menuStrip1.Name = "menuStrip1";
-            menuStrip1.Size = new Size(800, 28);
+            menuStrip1.Size = new Size(1035, 28);
             menuStrip1.TabIndex = 0;
             menuStrip1.Text = "menuStrip1";
             // 
@@ -89,7 +89,7 @@
             ControlPanel.Dock = DockStyle.Top;
             ControlPanel.Location = new Point(0, 28);
             ControlPanel.Name = "ControlPanel";
-            ControlPanel.Size = new Size(800, 44);
+            ControlPanel.Size = new Size(1035, 44);
             ControlPanel.TabIndex = 1;
             // 
             // NewScript
@@ -106,14 +106,14 @@
             MainPanel.Dock = DockStyle.Fill;
             MainPanel.Location = new Point(0, 72);
             MainPanel.Name = "MainPanel";
-            MainPanel.Size = new Size(800, 378);
+            MainPanel.Size = new Size(1035, 468);
             MainPanel.TabIndex = 2;
             // 
             // ScriptMainForm
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(1035, 540);
             Controls.Add(MainPanel);
             Controls.Add(ControlPanel);
             Controls.Add(menuStrip1);
