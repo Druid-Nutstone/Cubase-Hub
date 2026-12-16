@@ -660,26 +660,82 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // ==========================================
         // USER-DEFINED FUNCTION EXECUTION
         // ==========================================
-
         private object? ExecuteUserFunction(
             FunctionDeclaration function,
             FunctionCallExpression functionCall)
         {
             Log($"Executing user-defined function '{function.Name}'");
-            // This implementation currently supports parameterless functions.
-            if (functionCall.Arguments.Count > 0)
+
+            // Adjust `function.Parameters` if your AST property has a different name
+            var parameters = function.Parameters ?? [];
+
+            if (functionCall.Arguments.Count != parameters.Count)
             {
                 OnError(
-                    $"Function '{function.Name}' does not accept arguments.");
-
+                    $"Function '{function.Name}' expects {parameters.Count} " +
+                    $"argument(s), but received {functionCall.Arguments.Count}.");
                 return null;
             }
 
-            var result = ProcessStatementList(
-                function.BodyStatements);
+            // 1. Evaluate all arguments in the caller's scope before shadowing anything.
+            var evaluatedArgs = new object?[parameters.Count];
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                evaluatedArgs[i] = EvaluateExpression(functionCall.Arguments[i]);
+            }
 
-            return result.ReturnValue;
+            // 2. Bind parameters into `variables` (so outer variables remain accessible)
+            //    while recording prior state so parameter scope cleans up afterward.
+            var savedBindings = new List<(
+                LexVariable Variable,
+                bool ExistedBefore,
+                object? PreviousValue,
+                string PreviousType)>(parameters.Count);
+
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                string paramName = parameters[i];
+                object? argValue = evaluatedArgs[i];
+
+                var existing = variables.GetVariableByName(paramName);
+                bool existedBefore = existing != null;
+                object? previousValue = existing?.Value;
+                string previousType = existing?.ValueType ?? typeof(object).ToString();
+
+                var paramVar = existing ?? variables.AddVariable(paramName);
+                paramVar.Value = argValue;
+                paramVar.ValueType = argValue?.GetType().ToString()
+                                     ?? typeof(object).ToString();
+
+                savedBindings.Add((paramVar, existedBefore, previousValue, previousType));
+            }
+
+            try
+            {
+                // Outer/main-scope variables are still in `variables` and accessible here.
+                var result = ProcessStatementList(function.BodyStatements);
+                return result.ReturnValue;
+            }
+            finally
+            {
+                // Restore shadowed outer variables, or clear parameter-only variables.
+                for (int i = savedBindings.Count - 1; i >= 0; i--)
+                {
+                    var binding = savedBindings[i];
+                    if (binding.ExistedBefore)
+                    {
+                        binding.Variable.Value = binding.PreviousValue;
+                        binding.Variable.ValueType = binding.PreviousType;
+                    }
+                    else
+                    {
+                        binding.Variable.Value = null;
+                        binding.Variable.ValueType = typeof(object).ToString();
+                    }
+                }
+            }
         }
+
 
         // ==========================================
         // CONDITIONS

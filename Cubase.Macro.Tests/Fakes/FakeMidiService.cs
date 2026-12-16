@@ -34,6 +34,8 @@ namespace Cubase.Macro.Tests.Fakes
 
         public Action<bool>? OnCommandComplete { get => onCommandComplete; set => onCommandComplete = value; }
 
+        public CubaseMidiResponseCollection ButtonStates => throw new NotImplementedException();
+
         public void DeRegisterForGetCueLevelsEndCallbacks(Action onGetCueLevelsEnd)
         {
 

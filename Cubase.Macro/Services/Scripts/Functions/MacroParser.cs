@@ -102,6 +102,11 @@ namespace Cubase.Macro.Services.Scripts.Functions
                         var parameter = ParseParameterMetadata();
                         script.Parameters.Add(parameter);
                     }
+                    else if (key.Equals("Import", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string importName = ParseImportMetadata();
+                        script.Imports.Add(importName);
+                    }
                     else
                     {
                         if (Current is not StringToken)
@@ -131,6 +136,19 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 OnError?.Invoke(ex.Message);
                 return null;
             }
+        }
+
+        private string ParseImportMetadata()
+        {
+            if (Current is not StringToken)
+                throw Error("Expected script name string for [Import(...)].");
+
+            string scriptName = UnquoteStringToken(Advance().Text).Trim();
+
+            if (string.IsNullOrWhiteSpace(scriptName))
+                throw Error("Import script name cannot be empty.");
+
+            return scriptName;
         }
 
         private ScriptMetaDataParameter ParseParameterMetadata()

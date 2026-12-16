@@ -54,7 +54,9 @@ namespace Cubase.Macro.Services.Scripts.MainService
         public ScriptResult DebugScript(string text, Action<string> onError,
                               Action<string> onProgress)
         {
-            var statements = this.scriptLoader.LoadScriptFromText(text, onError, onProgress, out ScriptInfo? scriptInfo);
+            var tempScriptFile = Path.Combine(Path.GetTempPath(), "ScriptTemp.nln");
+            File.WriteAllText(tempScriptFile, text);
+            var statements = this.scriptLoader.LoadScriptFromFile(tempScriptFile, onError, onProgress, out ScriptInfo? scriptInfo);
             if (statements != null)
             {
                 try
@@ -83,7 +85,12 @@ namespace Cubase.Macro.Services.Scripts.MainService
             {
                 return ScriptResult.CreateError();
             }
-            var statements = this.scriptLoader.LoadScriptFromText(text, onError, onProgress, out ScriptInfo? scriptInfo);
+
+            // save script to tempfile 
+            var tempScriptFile = Path.Combine(Path.GetTempPath(), "ScriptTemp.nln");
+            File.WriteAllText(tempScriptFile, text);
+
+            var statements = this.scriptLoader.LoadScriptFromFile(tempScriptFile, onError, onProgress, out ScriptInfo? scriptInfo);
             if (statements != null)
             {
                 try

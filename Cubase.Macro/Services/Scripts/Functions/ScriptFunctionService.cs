@@ -60,7 +60,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 {"SetSelected", this.SetSelected },
                 {"SetTransport", this.SetTransport },
                 {"GetTracks", this.GetTracks },
-                {"GetTransport", this.GetTransport },
+                {"GetTransport", this.GetTransport  },
+                {"GetTransportButton", this.GetTransportButton },
                 {"ExecuteMidi", this.ExecuteMidi },
                 {"CallScript", this.CallScript },
                 {"GetTransportLocation", this.GetTransportLocation },
@@ -281,15 +282,32 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return variable.Value;
         }
 
-        [CubaseScriptMethod("GetTransport", "Gets the status of a transport button (true/false) (Play, Stop, PunchIn, PunchOut etc)", "var buttonState = GetTransport(\"Play\")")]
+        [CubaseScriptMethod("GetTransport", "Returns the current Transport Model for all Transport buttons (Play, Stop, PunchIn, PunchOut etc)", "var buttons = GetTransport()")]
         private object GetTransport(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            var args = this.GetFunctionArgumentsAsString(functionCall);
+            if (args.Count != 0)
+            {
+                this.OnError.Invoke("GetTransport does not Accept any parameters (did you mean to call GetTransportButton)");
+                return false;
+            }
+            if (variable != null)
+            {
+                variable.Value = this.midiService.TransportModel;
+                variable.ValueType = typeof(TransportModel).ToString();
+            }
+            return this.midiService.TransportModel;
+        }
+
+        [CubaseScriptMethod("GetTransportButton", "Gets the status of a transport button (true/false) (Play, Stop, PunchIn, PunchOut etc)", "var buttonState = GetTransportButton(\"Play\")")]
+        private object GetTransportButton(FunctionCallExpression functionCall, LexVariable? variable)
         {
 
             var args = this.GetFunctionArgumentsAsString(functionCall);
             if (args.Count != 1)
             {
                 SetVariableToTrueOrFalse(variable, false);
-                this.OnError.Invoke("SetTransport requires 1 parameter. (Play, Stop, Record, Cycle, PunchIn, PunchOut");
+                this.OnError.Invoke("GetTransportButton requires 1 parameter. (Play, Stop, Record, Cycle, PunchIn, PunchOut");
                 return false;
             }
             var state = false;

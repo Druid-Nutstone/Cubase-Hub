@@ -185,6 +185,7 @@ namespace Cubase.Macro.Services.Scripts
     public class FunctionDeclaration : Statement
     {
         public string Name { get; set; }
+        public List<string> Parameters { get; set; } = new();
         public List<Statement> BodyStatements { get; set; } = new();
     }
 

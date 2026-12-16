@@ -11,6 +11,12 @@
         }
 
         [TestMethod]
+        public void Test_Script_Import()
+        {
+            this.cLService.RunScriptFromFileName("C:\\deleteme\\scripts\\script1.nln", (err) => { }, (prog) => { });
+        }
+
+        [TestMethod]
         public void Test_Functions()
         {
             this.StartMidiService();

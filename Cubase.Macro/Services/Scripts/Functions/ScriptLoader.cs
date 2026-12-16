@@ -1,4 +1,5 @@
 ﻿using Cubase.Macro.Common.Models;
+using Cubase.Macro.Models;
 using System.IO;
 
 namespace Cubase.Macro.Services.Scripts.Functions
@@ -39,7 +40,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
                         Description = scriptInfo.Description,
                         ScriptPath = scriptFile.FullPath,
                         LastModified = scriptFile.LastModified,
-                        Parameters = scriptInfo.Parameters
+                        Parameters = scriptInfo.Parameters,
+                        Imports = scriptInfo.Imports
                     });
                 }
             }
@@ -48,14 +50,19 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         public List<Statement>? LoadScriptFromFile(string fileName, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation)
         {
+            scriptInformation = null;
             if (!File.Exists(fileName))
             {
                 scriptInformation = null;
                 onError($"Script file {fileName} does not exist");
                 return null;
             }
-            var scriptText = File.ReadAllText(fileName);
-            return this.LoadScriptFromText(scriptText, onError, onProgress, out scriptInformation);
+            var scriptText = this.GetExpandedScript(fileName, onError);
+            if (scriptText != null)
+            {
+                return this.LoadScriptFromText(scriptText, onError, onProgress, out scriptInformation);
+            }
+            return null;
         }
 
         public List<Statement>? LoadScriptFromScriptName(string scriptName, Action<string> onError, Action<string> onProgress, out ScriptInfo? scriptInformation)
@@ -74,6 +81,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
         {
             var lexParser = new LexParser();
             onProgress("Converting Script text to tokens");
+
             var tokens = lexParser.Parse(scriptText);
             var macroParser = new MacroParser(tokens);
             try
@@ -86,7 +94,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     {
                         Name = metaAndStatements.Name,
                         Description = metaAndStatements.Description,
-                        Parameters = metaAndStatements.Parameters
+                        Parameters = metaAndStatements.Parameters,
+                        Imports = metaAndStatements.Imports
                     };
 
                     return metaAndStatements.Statements;
@@ -108,6 +117,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             {
                 return null;
             }
+
             var content = File.ReadAllText(fileName);
             var scriptParser = new MacroParser(new LexParser().Parse(content));
             var scriptInfo = scriptParser.ParseScriptMetaData(onError);
@@ -120,10 +130,111 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     Description = scriptInfo.Description,
                     ScriptPath = fileName,
                     LastModified = lastModified,
-                    Parameters = scriptInfo.Parameters
+                    Parameters = scriptInfo.Parameters,
+                    Imports = scriptInfo.Imports
                 };
             }
             return null;
+        }
+
+        public string GetExpandedScript(string scriptName, Action<string> onError)
+        {
+            var knownScripts = this.GetScripts(onError);
+            if (knownScripts == null)
+            {
+                return null;
+            }
+
+            ScriptMetdataAndText fullScript = null;
+
+            var rootScriptMetaData = GetMetaData(scriptName, out var scriptText);
+
+            if (rootScriptMetaData == null)
+            {
+                return null;
+            }
+
+            var metaData = EnumerateScriptImportParameters(fullScript, rootScriptMetaData, scriptText, onError);
+
+            // add parameters 
+            var allParameters = new List<string>();
+            var quote = '"';
+            foreach (var param in metaData.MetaData.Parameters)
+            {
+                allParameters.Add($"[Parameter({quote.ToString() + param.Name + quote.ToString()},{param.Value},{param.isPersisted})]");
+            }
+            metaData.ScriptText = string.Join(Environment.NewLine, allParameters)
+                                + Environment.NewLine
+                                + metaData.ScriptText;
+
+            return metaData.ScriptText;
+
+
+            MacroScriptMetaData? GetMetaData(string scriptName, out string scriptText)
+            {
+                scriptText = string.Empty;
+                if (!Path.IsPathRooted(scriptName))
+                {
+                    var scriptExists = knownScripts?.FirstOrDefault(x => x.Name == scriptName);
+                    if (scriptExists == null)
+                    {
+                        onError($"Could not find {scriptName}");
+                        return null;
+                    }
+                    scriptName = scriptExists.ScriptPath;
+                }
+                if (File.Exists(scriptName))
+                {
+                    scriptText = File.ReadAllText(scriptName);
+                    var lexParser = new LexParser();
+                    var tokens = lexParser.Parse(scriptText);
+                    var macroParser = new MacroParser(tokens);
+                    return macroParser.ParseScriptMetaData(onError, false);
+                }
+                else
+                {
+                    onError($"script {scriptName} does not exist");
+                    return null;
+                }
+            }
+
+            ScriptMetdataAndText EnumerateScriptImportParameters(ScriptMetdataAndText? source, MacroScriptMetaData metaData, string scriptText, Action<string> onError)
+            {
+                if (source == null)
+                {
+                    source = new ScriptMetdataAndText
+                    {
+                        MetaData = metaData
+                    };
+                }
+
+                // stripout any imports and parameters
+
+                source.ScriptText += $"{Environment.NewLine}{GetScriptText(scriptText)}";
+
+                if (metaData.Imports.Count > 0)
+                {
+                    foreach (var import in metaData.Imports)
+                    {
+                        var importMetaData = GetMetaData(import, out var scriptTextChild);
+                        if (importMetaData != null)
+                        {
+                            source.MetaData.Parameters.AddRange(importMetaData.Parameters);
+                            source = EnumerateScriptImportParameters(source, importMetaData, scriptTextChild, onError);
+                        }
+
+                    }
+                }
+
+                return source;
+            }
+
+            string GetScriptText(string scriptText)
+            {
+                var asLines = scriptText.Split("\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var newLines = asLines.Where(x => !x.StartsWith('['));
+                return string.Join(Environment.NewLine, newLines);
+            }
         }
     }
 }

@@ -9,6 +9,8 @@ namespace Cubase.Macro.Services.Scripts
 
         public List<ScriptMetaDataParameter> Parameters { get; } = new();
 
+        public List<string> Imports { get; } = new();
+
         public string? Name => Metadata.TryGetValue("Name", out var value) ? value : null;
         public string? Description => Metadata.TryGetValue("Description", out var value) ? value : null;
     }
