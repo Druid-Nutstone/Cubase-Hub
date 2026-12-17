@@ -314,11 +314,27 @@ namespace Cubase.Macro.Services.Scripts.Functions
             string functionName = Advance().Text;
 
             Expect("(");
-            Expect(")");
+
+            var parameters = new List<string>();
+
+            if (!Match(")"))
+            {
+                do
+                {
+                    if (Current is not IdToken)
+                        throw Error("Expected parameter name.");
+
+                    parameters.Add(Advance().Text);
+
+                } while (Match(","));
+
+                Expect(")");
+            }
 
             var function = new FunctionDeclaration
             {
-                Name = functionName
+                Name = functionName,
+                Parameters = parameters // match your FunctionDeclaration property name
             };
 
             while (Current != null && !IsEndFunction())
@@ -335,6 +351,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             return function;
         }
+
 
         private ReturnStatement ParseReturnStatement()
         {

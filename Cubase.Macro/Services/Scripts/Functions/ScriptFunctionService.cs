@@ -35,7 +35,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private List<string>? scriptLog;
 
-        private int delayBetweenCommands = 100; // default to 100 milliseconds between each command or midi call
+        private int delayBetweenCommands = 50; // default to 50 milliseconds between each command or midi call
 
         private bool midiInitialised = false;
 
@@ -59,6 +59,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 {"SelectDisableByName", this.SelectDisableByName },
                 {"SetSelected", this.SetSelected },
                 {"SetTransport", this.SetTransport },
+                {"GetLocation", this.GetLocation },
                 {"GetTracks", this.GetTracks },
                 {"GetTransport", this.GetTransport  },
                 {"GetTransportButton", this.GetTransportButton },
@@ -581,6 +582,19 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
             SetVariableToTrueOrFalse(variable, result);
             return true;
+        }
+
+        [CubaseScriptMethod("GetLocation", "Gets the current transport location (TransportLocation object)", "var currentTransportLocation = GetLocation()")]
+        public object GetLocation(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            this.EnsureTransportMonitoring();
+            var location = this.midiService.TransportLocation;
+            if (variable != null)
+            {
+                variable.Value = location;
+                variable.ValueType = typeof(TransportLocationCollection).ToString();
+            }
+            return location;
         }
 
         [CubaseScriptMethod("GetTransportLocation", "Gets the current transport location (as a string)", "var currentTransportLocation = GetTransportLocation()")]
