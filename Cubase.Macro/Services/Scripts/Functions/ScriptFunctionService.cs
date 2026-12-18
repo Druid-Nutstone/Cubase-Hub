@@ -445,7 +445,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     // if it's already set - leave it 
                     if (track.GetTrackValueFromTrackValueType(trackActionType) != trackValueType)
                     {
-                        var state = UpdateTrack(trackActionType, track.Id, trackValueType);
+                        var state = UpdateTrack(trackActionType, track.Id, trackValueType, true);
                         if (!state)
                         {
                             SetVariableToTrueOrFalse(variable, false);
