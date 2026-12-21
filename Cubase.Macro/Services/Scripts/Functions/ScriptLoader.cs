@@ -154,7 +154,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 return null;
             }
 
-            var metaData = EnumerateScriptImportParameters(fullScript, rootScriptMetaData, scriptText, onError);
+            var metaData = EnumerateScriptImportParameters(fullScript, rootScriptMetaData, string.Empty, onError);
 
             // add parameters 
             var allParameters = new List<string>();
@@ -165,7 +165,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
             metaData.ScriptText = string.Join(Environment.NewLine, allParameters)
                                 + Environment.NewLine
-                                + metaData.ScriptText;
+                                + metaData.ScriptText
+                                + Environment.NewLine
+                                + GetScriptText(scriptText);
 
             return metaData.ScriptText;
 
