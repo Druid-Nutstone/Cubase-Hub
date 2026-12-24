@@ -555,7 +555,7 @@ namespace Cubase.Macro
         public void OpenScripts()
         {
             var scriptsForm = this.serviceProvider.GetService<ScriptMainForm>();
-            scriptsForm.ShowDialog();
+            scriptsForm.Show();
         }
 
         private WindowSettings PositionFormNextToMainForm()
