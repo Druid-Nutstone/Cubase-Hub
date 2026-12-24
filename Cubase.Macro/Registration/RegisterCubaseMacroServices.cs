@@ -20,6 +20,7 @@ using Cubase.Macro.Forms.Scripts;
 using Cubase.Macro.Services.ConditionalMacros;
 using Cubase.Macro.Services.ConditionalMacros.Transport;
 using Cubase.Macro.Services.Config;
+using Cubase.Macro.Services.HeartBeat;
 using Cubase.Macro.Services.Keyboard;
 using Cubase.Macro.Services.MacroContext;
 using Cubase.Macro.Services.Midi;
@@ -64,6 +65,7 @@ namespace Cubase.Macro.Registration
                         .AddTransient<IMacroIntepreter, MacroIntepreter>()
                         .AddSingleton<IScriptParameterService, ScriptParameterService>()
                         .AddTransient<IRemoteMidiService, RemoteMidiService>()
+                        .AddSingleton<ICubaseHeartBeat, CubaseHeartBeat>()
                         .AddTransient<CueForm>()
                         .AddTransient<LyricViewerForm>();
         }

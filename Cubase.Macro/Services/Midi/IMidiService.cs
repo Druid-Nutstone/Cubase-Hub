@@ -85,6 +85,10 @@ namespace Cubase.Macro.Services.Midi
 
         Action? OnReadyReceived { get; set; }
 
+        Action? OnShutDown { get; set; }
+
+        void ShutDown();
+
         Action<CubaseMidiResponse> OnMidiResponse { get; set; }
 
         void GetTracks();

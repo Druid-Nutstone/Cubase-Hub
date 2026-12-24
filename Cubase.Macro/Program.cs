@@ -172,6 +172,7 @@ namespace Cubase.Macro
             //conditionalServices.Initialise();
         }
 
+
         static void SetJumpListItems()
         {
             var jumpList = new JumpList();

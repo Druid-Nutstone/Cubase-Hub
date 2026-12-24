@@ -231,6 +231,11 @@ namespace Cubase.Macro.Services.Window
             return hwnd ?? cubaseHandle;
         }
 
+        public bool IsCubaseExecutableRunning()
+        {
+            return this.FindCubaseMainWindow() != IntPtr.Zero;
+        }
+
         public bool BringCubaseToFront()
         {
             var hWnd = this.GetCubaseHandle();

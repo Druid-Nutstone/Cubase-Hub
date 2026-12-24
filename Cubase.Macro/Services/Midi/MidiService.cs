@@ -84,6 +84,8 @@ namespace Cubase.Macro.Services.Midi
 
         public TransportModel TransportModel => this.transportModel;
 
+        public Action? OnShutDown { get; set; }
+
         private bool _volumeChanging = false;
 
         public bool VolumeChanging
@@ -269,8 +271,8 @@ namespace Cubase.Macro.Services.Midi
                 case var _ when command.Equals(MidiCommand.TrackComplete.ToString(), StringComparison.OrdinalIgnoreCase):
                     HandleTracksComplete();
                     break;
-                case var _ when command.Equals(MidiCommand.ClearChannels.ToString(), StringComparison.OrdinalIgnoreCase):
-                    HandleClearChannels();
+                case var _ when command.Equals(MidiCommand.ShutDown.ToString(), StringComparison.OrdinalIgnoreCase):
+                    HandleShutDown();
                     break;
                 case var _ when command.Equals(MidiCommand.CommandComplete.ToString(), StringComparison.OrdinalIgnoreCase):
                     OnCommandComplete?.Invoke(true);
@@ -285,9 +287,6 @@ namespace Cubase.Macro.Services.Midi
                     break;
                 case var _ when command.Equals(MidiCommand.GetCueLevelsComplete.ToString(), StringComparison.OrdinalIgnoreCase):
                     this.HandleCueLevelsUpdated();
-                    break;
-                case var _ when command.Equals(MidiCommand.Failed.ToString(), StringComparison.OrdinalIgnoreCase):
-                    OnCommandComplete?.Invoke(false);
                     break;
                 case var _ when command.Equals(MidiCommand.LocationChanged.ToString(), StringComparison.OrdinalIgnoreCase):
                     var trackLocation = JsonSerializer.Deserialize<TransportLocaton>(payload);
@@ -448,10 +447,18 @@ namespace Cubase.Macro.Services.Midi
             this.cueLevels.UpdateCueLevel(cueLevelChange);
         }
 
-        private void HandleClearChannels()
+        private void HandleShutDown()
         {
             this.tracks = new TrackCollection();
             this.cueLevels = new CueLevelCollection();
+            this.transportLocation = new TransportLocationCollection();
+            this.transportModel = new TransportModel();
+            this.OnShutDown?.Invoke();
+        }
+
+        public void ShutDown()
+        {
+            this.HandleShutDown();
         }
 
         private void HandleTracksComplete()
@@ -648,7 +655,7 @@ namespace Cubase.Macro.Services.Midi
 
         public void ReloadScripts()
         {
-            this.HandleClearChannels();
+            this.HandleShutDown();
             this.SendMidiMessage(CubaseKeyCommand.CreateMidi("Reload Scripts", 22, 1), (err) => { });
         }
     }

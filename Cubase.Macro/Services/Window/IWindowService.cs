@@ -6,6 +6,8 @@
 
         bool IsCubaseRunning();
 
+        bool IsCubaseExecutableRunning();
+
         bool IsCubaseMainWindowActive();
 
         bool BringCubaseToFront();

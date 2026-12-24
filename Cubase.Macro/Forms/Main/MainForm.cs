@@ -12,6 +12,7 @@ using Cubase.Macro.Forms.Main.Buttons;
 using Cubase.Macro.Forms.Scripts;
 using Cubase.Macro.Services;
 using Cubase.Macro.Services.Config;
+using Cubase.Macro.Services.HeartBeat;
 using Cubase.Macro.Services.Keyboard;
 using Cubase.Macro.Services.MacroContext;
 using Cubase.Macro.Services.Midi;
@@ -58,6 +59,8 @@ namespace Cubase.Macro
 
         private readonly IScriptService scriptService;
 
+        private readonly ICubaseHeartBeat cubaseHeartBeat;
+
         private readonly IMacroContextService macroContextService;
 
         private readonly IMidiService midiService;
@@ -83,6 +86,7 @@ namespace Cubase.Macro
                         IMacroContextService macroContextService,
                         IRemoteMidiService remoteMidiService,
                         ILogger<MainForm> log,
+                        ICubaseHeartBeat cubaseHeartBeat,
                         IServiceProvider serviceProvider)
         {
             InitializeComponent();
@@ -96,6 +100,7 @@ namespace Cubase.Macro
             this.windowService = windowService;
             this.pluginManagerService = pluginManagerService;
             this.macroContextService = macroContextService;
+            this.cubaseHeartBeat = cubaseHeartBeat;
             this.logger = log;
             this.mainMenuControl.Logger = this.Log;
             this.mainMenuControl.MainForm = this;
@@ -106,6 +111,7 @@ namespace Cubase.Macro
             LoadMacros();
             this.ShowMacros();
             this.HookMouseMove(this);
+            this.midiService.OnShutDown = () => { this.CubaseSessionClosed(); };
             this.macroProcessors = new Dictionary<string, Func<CubaseKeyCommand, MacroButton, CubaseMacro, bool>>()
             {
                 { CubaseMacroConstants.Midi, this.RunMidiMacro },
@@ -624,10 +630,11 @@ namespace Cubase.Macro
                         this.SetTopMost(true);
                         while (!this.windowService.IsCubaseMainWindowActive())
                         {
-                            Thread.Sleep(500);
+                            Thread.Sleep(200);
                         }
                         this.PositionCubase();
                         this.SetTopMost(false);
+                        this.cubaseHeartBeat.WaitForCubaseExit();
                     });
                 }
                 else
@@ -635,6 +642,12 @@ namespace Cubase.Macro
                     this.PositionCubase();
                 }
             }
+        }
+
+        private void CubaseSessionClosed()
+        {
+            this.mainMenuControl.SetTransportMonitorState(false);
+            this.WaitForCubase();
         }
 
         private void SetTopMost(bool value)
