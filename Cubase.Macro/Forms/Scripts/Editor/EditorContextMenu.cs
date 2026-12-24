@@ -17,7 +17,27 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.Items.Add(new PasteMenu(scriptEditor));
             this.Items.Add(new CutMenu(scriptEditor));
             this.Items.Add(new FormatMenu(scriptEditor));
+            this.Items.Add(new ScriptFunction(scriptEditor));
         }
+
+    }
+
+    public class ScriptFunction : ToolStripMenuItem
+    {
+        private ScriptEditor scriptEditor;
+
+        public ScriptFunction(ScriptEditor scriptEditor)
+        {
+            this.scriptEditor = scriptEditor;
+            this.Text = "Goto Function";
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            this.scriptEditor.GotoFunctionAtCursor();
+        }
+
+
     }
 
     public class CopyMenu : ToolStripMenuItem

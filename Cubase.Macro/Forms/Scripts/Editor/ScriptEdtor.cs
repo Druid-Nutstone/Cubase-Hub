@@ -1,5 +1,6 @@
 ﻿
 using Cubase.Macro.Common.Models;
+using Cubase.Macro.Services.Scripts;
 using Cubase.Macro.Services.Scripts.Functions;
 using Cubase.Macro.Services.Scripts.MainService;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,6 +71,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
         private MacroParser macroParser;
         private LexParser lexParser;
+
+        List<FunctionDeclaration>? scriptFunctions;
 
         // ==========================================
         // EDITOR STATE
@@ -221,13 +224,73 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         // PUBLIC METHODS
         // ==========================================
 
-        public void LoadScriptText(string scriptContent)
+        public void GotoFunctionAtCursor()
+        {
+            if (this.scriptFunctions == null)
+            {
+                MessageBox.Show("There are no functions defined in this script");
+                return;
+            }
+            var functionName = this.GetWordAtCaret();
+            var function = this.scriptFunctions.FirstOrDefault(x => x.Name == functionName);
+            if (function == null)
+            {
+                MessageBox.Show($"Cannot find {functionName} in the current script");
+                return;
+            }
+            this.GoToText($"function {functionName}");
+        }
+
+        private bool GoToText(string searchText, int startIndex = 0, bool selectMatch = true)
+        {
+            int index = this.Find(searchText, startIndex, RichTextBoxFinds.None);
+            if (index < 0)
+                return false;
+
+            this.SelectionStart = index;
+            this.SelectionLength = selectMatch ? searchText.Length : 0;
+            this.ScrollToCaret();
+            this.Focus();
+            return true;
+        }
+
+        private string GetWordAtCaret()
+        {
+
+            int pos = Math.Clamp(this.SelectionStart, 0, this.Text.Length);
+
+            // If the caret is right after a word (e.g., "hello| "), step back one char
+            if (pos == this.Text.Length || !IsWordChar(this.Text[pos]))
+            {
+                if (pos > 0 && IsWordChar(this.Text[pos - 1]))
+                    pos--;
+                else
+                    return string.Empty;
+            }
+
+            int start = pos;
+            while (start > 0 && IsWordChar(this.Text[start - 1]))
+                start--;
+
+            int end = pos;
+            while (end < this.Text.Length && IsWordChar(this.Text[end]))
+                end++;
+
+            return this.Text.Substring(start, end - start);
+        }
+
+        private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+        public void LoadScriptText(string scriptContent, List<FunctionDeclaration>? scriptFunctions)
         {
             colorizeTimer.Stop();
 
             this.Text = scriptContent;
 
             ColorizeText();
+
+            this.scriptFunctions = scriptFunctions;
+
         }
 
         public void NewScript()
@@ -447,13 +510,44 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             {
                 macroParser.Parse((err) =>
                 {
+                    if (err.StartsWith("Line "))
+                    {
+                        var lineNoStr = err.Split(",")?.Take(1)?.First()?.Split(" ")[1];
+                        if (!string.IsNullOrEmpty(lineNoStr))
+                        {
+                            if (int.TryParse(lineNoStr, out var lineNo))
+                            {
+                                this.GoToLine(lineNo);
+                            }
+                        }
+                    }
                     OnError?.Invoke(err);
+
                 });
             }
             catch (Exception ex)
             {
                 OnError?.Invoke(ex.Message);
             }
+        }
+
+        public bool GoToLine(int lineNumber, bool oneBased = true, bool selectLine = false)
+        {
+
+
+            int lineIndex = oneBased ? lineNumber - 1 : lineNumber;
+            if (lineIndex < 0 || lineIndex >= this.Lines.Length)
+                return false;
+
+            int charIndex = this.GetFirstCharIndexFromLine(lineIndex);
+            if (charIndex < 0)
+                return false;
+
+            this.SelectionStart = charIndex;
+            this.SelectionLength = selectLine ? this.Lines[lineIndex].Length : 0;
+            this.ScrollToCaret();
+            this.Focus();
+            return true;
         }
 
         // ==========================================

@@ -43,8 +43,18 @@ namespace Cubase.Macro.Forms.Scripts
             if (this.Script != null)
             {
                 this.Text = $"Edit Script - {Path.GetFileNameWithoutExtension(this.Script.ScriptPath)}";
-                this.editorControl.LoadScript(File.ReadAllText(this.Script.ScriptPath));
+                this.LoadScript(File.ReadAllText(this.Script.ScriptPath));
+
             }
+        }
+
+        private void LoadScript(string scriptText)
+        {
+            var parser = new LexParser();
+            var tokens = parser.Parse(scriptText);
+            var scriptParser = new MacroParser(tokens);
+            var scriptFunctions = scriptParser.GetScriptFunctions();
+            this.editorControl.LoadScript(scriptText, scriptFunctions);
         }
 
         public void OpenScript()
@@ -57,9 +67,10 @@ namespace Cubase.Macro.Forms.Scripts
             };
             if (fileOpen.ShowDialog() == DialogResult.OK)
             {
-                var content = File.ReadAllText(fileOpen.FileName);
+
                 this.Text = $"Edit Script - {Path.GetFileNameWithoutExtension(fileOpen.FileName)}";
-                this.editorControl.LoadScript(content);
+                var content = File.ReadAllText(fileOpen.FileName);
+                this.LoadScript(content);
             }
         }
 
