@@ -29,13 +29,15 @@
         private void InitializeComponent()
         {
             HeaderPanel = new Panel();
+            ClearSearch = new Button();
             SearchText = new TextBox();
             label1 = new Label();
             PropertyPanel = new Panel();
+            FunctionProperties = new PropertyGrid();
             splitter1 = new Splitter();
             FunctionPanel = new Panel();
-            ClearSearch = new Button();
             HeaderPanel.SuspendLayout();
+            PropertyPanel.SuspendLayout();
             SuspendLayout();
             // 
             // HeaderPanel
@@ -48,6 +50,15 @@
             HeaderPanel.Name = "HeaderPanel";
             HeaderPanel.Size = new Size(173, 63);
             HeaderPanel.TabIndex = 0;
+            // 
+            // ClearSearch
+            // 
+            ClearSearch.Location = new Point(142, 25);
+            ClearSearch.Name = "ClearSearch";
+            ClearSearch.Size = new Size(26, 29);
+            ClearSearch.TabIndex = 2;
+            ClearSearch.Text = "X";
+            ClearSearch.UseVisualStyleBackColor = true;
             // 
             // SearchText
             // 
@@ -68,11 +79,27 @@
             // 
             // PropertyPanel
             // 
+            PropertyPanel.Controls.Add(FunctionProperties);
             PropertyPanel.Dock = DockStyle.Bottom;
             PropertyPanel.Location = new Point(0, 309);
             PropertyPanel.Name = "PropertyPanel";
             PropertyPanel.Size = new Size(173, 147);
             PropertyPanel.TabIndex = 1;
+            // 
+            // FunctionProperties
+            // 
+            FunctionProperties.BackColor = SystemColors.Control;
+            FunctionProperties.CausesValidation = false;
+            FunctionProperties.CommandsVisibleIfAvailable = false;
+            FunctionProperties.Dock = DockStyle.Fill;
+            FunctionProperties.HelpVisible = false;
+            FunctionProperties.Location = new Point(0, 0);
+            FunctionProperties.Name = "FunctionProperties";
+            FunctionProperties.PropertySort = PropertySort.NoSort;
+            FunctionProperties.Size = new Size(173, 147);
+            FunctionProperties.TabIndex = 0;
+            FunctionProperties.ToolbarVisible = false;
+            FunctionProperties.UseCompatibleTextRendering = true;
             // 
             // splitter1
             // 
@@ -92,15 +119,6 @@
             FunctionPanel.Size = new Size(173, 242);
             FunctionPanel.TabIndex = 3;
             // 
-            // ClearSearch
-            // 
-            ClearSearch.Location = new Point(142, 25);
-            ClearSearch.Name = "ClearSearch";
-            ClearSearch.Size = new Size(26, 29);
-            ClearSearch.TabIndex = 2;
-            ClearSearch.Text = "X";
-            ClearSearch.UseVisualStyleBackColor = true;
-            // 
             // FunctionHelperControl
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
@@ -113,6 +131,7 @@
             Size = new Size(173, 456);
             HeaderPanel.ResumeLayout(false);
             HeaderPanel.PerformLayout();
+            PropertyPanel.ResumeLayout(false);
             ResumeLayout(false);
         }
 
@@ -125,5 +144,6 @@
         private TextBox SearchText;
         private Label label1;
         private Button ClearSearch;
+        private PropertyGrid FunctionProperties;
     }
 }

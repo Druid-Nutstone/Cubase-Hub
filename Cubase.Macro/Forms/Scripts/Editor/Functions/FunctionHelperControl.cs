@@ -39,10 +39,15 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.OnFunctionSelected = onFunctionSelected;
             this.Dock = DockStyle.Fill;
             this.FunctionPanel.Controls.Clear();
-            this.functionListView = new FunctionListTable(this, this.OnFunctionSelected);
+            this.functionListView = new FunctionListTable(this, this.OnFunctionSelected, this.OnPropertySelected);
             this.FunctionPanel.Controls.Add(this.functionListView);
             this.SearchText.TextChanged += SearchText_TextChanged;
             this.ClearSearch.Click += ClearSearch_Click;
+        }
+
+        private void OnPropertySelected(ScriptFunctionModel scriptFunctionModel)
+        {
+            this.FunctionProperties.SelectedObject = scriptFunctionModel;
         }
 
         private void ClearSearch_Click(object? sender, EventArgs e)
@@ -170,11 +175,23 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                         Name = func.Name,
                         Description = func.Help?.Summary,
                         Returns = func.Help?.Returns,
-                        Source = scriptFunctionSource
+                        Source = scriptFunctionSource,
+                        Parameters = GetScriptParameters(func.Parameters, func.Help.Parameters)
 
                     });
                 }
             }
+        }
+
+        private List<ScriptParameter> GetScriptParameters(List<string> scriptParameters, Dictionary<string, string> helpParameters)
+        {
+            var paramList = new List<ScriptParameter>();
+            foreach (var p in scriptParameters)
+            {
+                var value = helpParameters.ContainsKey(p) ? helpParameters[p] : "unknown";
+                paramList.Add(new ScriptParameter() { Name = p, Value = value });
+            }
+            return paramList;
         }
 
     }

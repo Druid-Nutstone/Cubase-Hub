@@ -8,11 +8,15 @@ namespace Cubase.Macro.Forms.Scripts.Editor.Functions
 
         private Action<ScriptFunctionModel> OnFunctionSelected;
 
-        public FunctionDetailControl(ScriptFunctionModel scriptFunction, Action<ScriptFunctionModel> onSelected)
+        private Action<ScriptFunctionModel> OnFunctionProperty;
+
+        public FunctionDetailControl(ScriptFunctionModel scriptFunction, Action<ScriptFunctionModel> onSelected, Action<ScriptFunctionModel> onProperty)
         {
             this.scriptFunction = scriptFunction;
             InitializeComponent();
             this.OnFunctionSelected = onSelected;
+            this.OnFunctionProperty = onProperty;
+
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
 
@@ -20,6 +24,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor.Functions
             FunctionName.Dock = DockStyle.Top;
             FunctionName.Cursor = Cursors.Hand;
             FunctionName.DoubleClick += FunctionName_DoubleClick;
+            FunctionName.Click += FunctionName_Click;
             FunctionName.Font = new Font(Font, FontStyle.Bold);
             FunctionName.Text = scriptFunction.Name;
 
@@ -29,6 +34,11 @@ namespace Cubase.Macro.Forms.Scripts.Editor.Functions
             FunctionDescription.Text = scriptFunction.Description ?? string.Empty;
 
             UpdateWrapWidth(Width > 0 ? Width : 260);
+        }
+
+        private void FunctionName_Click(object? sender, EventArgs e)
+        {
+            this.OnFunctionProperty.Invoke(this.scriptFunction);
         }
 
         private void FunctionName_DoubleClick(object? sender, EventArgs e)

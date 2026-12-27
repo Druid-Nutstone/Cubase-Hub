@@ -9,10 +9,13 @@ namespace Cubase.Macro.Forms.Scripts.Editor.Functions
 
         private Action<ScriptFunctionModel> OnFunctionSelected;
 
-        public FunctionListTable(FunctionHelperControl functionHelperControl, Action<ScriptFunctionModel> onFunctionSelected) : base()
+        private Action<ScriptFunctionModel> OnPropertySelected;
+
+        public FunctionListTable(FunctionHelperControl functionHelperControl, Action<ScriptFunctionModel> onFunctionSelected, Action<ScriptFunctionModel> onPropertySelected) : base()
         {
             this.functionHelperControl = functionHelperControl;
             this.OnFunctionSelected = onFunctionSelected;
+            this.OnPropertySelected = onPropertySelected;
             Dock = DockStyle.Top;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -136,7 +139,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor.Functions
         private void AddFunction(ScriptFunctionModel? scriptFunction)
         {
             if (scriptFunction is null) return;
-            AddRowControl(new FunctionDetailControl(scriptFunction, this.OnFunctionSelected));
+            AddRowControl(new FunctionDetailControl(scriptFunction, this.OnFunctionSelected, this.OnPropertySelected));
         }
 
         private void AddHeader(string header)
