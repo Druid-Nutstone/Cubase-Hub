@@ -1,9 +1,8 @@
 ﻿
 using Cubase.Macro.Common.Models;
+using Cubase.Macro.Models;
 using Cubase.Macro.Services.Scripts;
 using Cubase.Macro.Services.Scripts.Functions;
-using Cubase.Macro.Services.Scripts.MainService;
-using Microsoft.Extensions.DependencyInjection;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -55,24 +54,31 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             int msg,
             IntPtr wParam,
             IntPtr lParam);
+        // ==================================================
+        // Public Function properties 
+        // ==================================================
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public HashSet<string> ScriptCommands { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public HashSet<string> ImportedFunctionNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public List<FunctionDeclaration>? ScriptFunctions { get; set; } = null;
+
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public ScriptFunctionModelCollection Functions { get; set; } = new();
 
         // ==========================================
         // SERVICES
         // ==========================================
 
         private readonly IServiceProvider serviceProvider;
-        private readonly IScriptService scriptService;
-
-        private readonly HashSet<string> scriptCommands =
-            new(StringComparer.OrdinalIgnoreCase);
 
         private CubaseScriptCommandCollection functions;
         private CubaseKeyCommandCollection midiFunctions;
 
-        private MacroParser macroParser;
-        private LexParser lexParser;
-
-        List<FunctionDeclaration>? scriptFunctions;
 
         // ==========================================
         // EDITOR STATE
@@ -112,8 +118,16 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                 "end foreach"
             };
 
+        //private static readonly Regex CommentRegex = new(
+        //    @"(?://|\\\\).*$",
+        //    RegexOptions.Multiline | RegexOptions.Compiled);
+
         private static readonly Regex CommentRegex = new(
-            @"(?://|\\\\).*$",
+            @"(?<!/)//(?!/).*$",
+            RegexOptions.Multiline | RegexOptions.Compiled);
+
+        private static readonly Regex DocCommentRegex = new(
+            @"^[ \t]*///.*$",
             RegexOptions.Multiline | RegexOptions.Compiled);
 
         private static readonly Regex StringLiteralRegex = new(
@@ -141,6 +155,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
         private Color DefaultTextColor { get; set; } = Color.White;
         private Color CommentColor { get; set; } = Color.Green;
+
+        private Color DocCommentColor { get; set; } = Color.LightGray;
         private Color StringColor { get; set; } = Color.SandyBrown;
         private Color FunctionColor { get; set; } = Color.Cyan;
         private Color KeywordColor { get; set; } = Color.Yellow;
@@ -182,14 +198,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.serviceProvider = serviceProvider;
             this.OnError = onError;
 
-            this.scriptService =
-                this.serviceProvider?.GetService<IScriptService>();
-
-            var scriptLoader =
-                this.serviceProvider?.GetService<IScriptLoader>();
-
             this.BorderStyle = BorderStyle.None;
-            this.Font = new Font(this.Font.FontFamily, 12);
+            this.Font = new System.Drawing.Font(this.Font.FontFamily, 12);
 
             // Debounced syntax colouring.
             colorizeTimer.Tick += (s, e) =>
@@ -200,13 +210,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                     ColorizeCurrentLine();
             };
 
-            LoadScriptCommands();
-
-            this.ContextMenuStrip = new EditorContextMenu(
-                this,
-                this.functions,
-                this.midiFunctions,
-                scriptLoader.GetScripts((err) => { }));
+            this.ContextMenuStrip = new EditorContextMenu(this);
 
             if (string.IsNullOrEmpty(text))
             {
@@ -216,7 +220,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             {
                 this.Text = text;
             }
-
+            this.RefreshFunctionHighlightSet();
             ColorizeText();
         }
 
@@ -226,13 +230,13 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
         public void GotoFunctionAtCursor()
         {
-            if (this.scriptFunctions == null)
+            if (this.ScriptFunctions == null)
             {
                 MessageBox.Show("There are no functions defined in this script");
                 return;
             }
             var functionName = this.GetWordAtCaret();
-            var function = this.scriptFunctions.FirstOrDefault(x => x.Name == functionName);
+            var function = this.ScriptFunctions.FirstOrDefault(x => x.Name == functionName);
             if (function == null)
             {
                 MessageBox.Show($"Cannot find {functionName} in the current script");
@@ -281,15 +285,50 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
         private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
 
-        public void LoadScriptText(string scriptContent, List<FunctionDeclaration>? scriptFunctions)
+        private void RefreshFunctionHighlightSet()
+        {
+
+            var allFunctions = Functions.GetFunctionNames();
+
+            if (allFunctions.Count() > 0)
+            {
+                string pattern =
+                    @"\b(" +
+                    string.Join("|",
+                        allFunctions
+                            .OrderByDescending(x => x.Length)
+                            .Select(Regex.Escape)) +
+                    @")\b";
+
+                knownCommandsRegex = new Regex(
+                    pattern,
+                    RegexOptions.IgnoreCase |
+                    RegexOptions.Compiled |
+                    RegexOptions.CultureInvariant);
+            }
+            else
+            {
+                knownCommandsRegex = null;
+            }
+        }
+
+        public void LoadScriptText(string scriptContent)
         {
             colorizeTimer.Stop();
 
-            this.Text = scriptContent;
+            this.RefreshFunctionHighlightSet();
+
+            isColorizing = true;
+            try
+            {
+                this.Text = scriptContent; // avoids a redundant timer tick before full colorize
+            }
+            finally
+            {
+                isColorizing = false;
+            }
 
             ColorizeText();
-
-            this.scriptFunctions = scriptFunctions;
 
         }
 
@@ -386,47 +425,6 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         // LOAD COMMANDS
         // ==========================================
 
-        private void LoadScriptCommands()
-        {
-            scriptCommands.Clear();
-
-            functions = scriptService?.GetScriptCommands();
-
-            functions?.ForEach(x =>
-            {
-                scriptCommands.Add(x.Name);
-            });
-
-            midiFunctions = scriptService?.GetMidiCommands();
-
-            midiFunctions?.ForEach(x =>
-            {
-                scriptCommands.Add(x.Name);
-            });
-
-            // Build the known-command regex once.
-            if (scriptCommands.Count > 0)
-            {
-                string pattern =
-                    @"\b(" +
-                    string.Join("|",
-                        scriptCommands
-                            .OrderByDescending(x => x.Length)
-                            .Select(Regex.Escape)) +
-                    @")\b";
-
-                knownCommandsRegex = new Regex(
-                    pattern,
-                    RegexOptions.IgnoreCase |
-                    RegexOptions.Compiled |
-                    RegexOptions.CultureInvariant);
-            }
-            else
-            {
-                knownCommandsRegex = null;
-            }
-        }
-
         // ==========================================
         // KEYBOARD
         // ==========================================
@@ -508,7 +506,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
             try
             {
-                macroParser.Parse((err) =>
+                var metaData = macroParser.ParseScriptMetaData((err) =>
                 {
                     if (err.StartsWith("Line "))
                     {
@@ -523,7 +521,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                     }
                     OnError?.Invoke(err);
 
-                });
+                }, true);
+                this.ScriptFunctions = macroParser.GetScriptFunctions();
             }
             catch (Exception ex)
             {
@@ -615,17 +614,21 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                 var protectedSpans =
                     new List<(int Start, int End)>();
 
-                // 1. Comments
+                // 1. Doc Comments
+                foreach (Match match in DocCommentRegex.Matches(text))
+                {
+                    ApplyColor(match.Index, match.Length, DocCommentColor);
+                    protectedSpans.Add((match.Index, match.Index + match.Length));
+                }
+
+                // 1.5 Regular Comments
                 foreach (Match match in CommentRegex.Matches(text))
                 {
-                    ApplyColor(
-                        match.Index,
-                        match.Length,
-                        CommentColor);
-
-                    protectedSpans.Add((
-                        match.Index,
-                        match.Index + match.Length));
+                    if (!IsInsideSpan(match.Index, protectedSpans))
+                    {
+                        ApplyColor(match.Index, match.Length, CommentColor);
+                        protectedSpans.Add((match.Index, match.Index + match.Length));
+                    }
                 }
 
                 // 2. Strings
@@ -667,8 +670,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                         continue;
                     }
 
-                    if (scriptCommands.Count == 0 ||
-                        scriptCommands.Contains(nameGroup.Value))
+                    if (ScriptCommands.Count == 0 ||
+                        ScriptCommands.Contains(nameGroup.Value))
                     {
                         ApplyColor(
                             nameGroup.Index,
@@ -807,19 +810,23 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                 var protectedSpans =
                     new List<(int Start, int End)>();
 
-                // 1. Comments
+                // 1. Doc Comments
+                foreach (Match match in DocCommentRegex.Matches(lineText))
+                {
+                    int absStart = lineStart + match.Index;
+                    ApplyColor(absStart, match.Length, DocCommentColor);
+                    protectedSpans.Add((absStart, absStart + match.Length));
+                }
+
+                // 1.5 Regular Comments
                 foreach (Match match in CommentRegex.Matches(lineText))
                 {
                     int absStart = lineStart + match.Index;
-
-                    ApplyColor(
-                        absStart,
-                        match.Length,
-                        CommentColor);
-
-                    protectedSpans.Add((
-                        absStart,
-                        absStart + match.Length));
+                    if (!IsInsideSpan(absStart, protectedSpans))
+                    {
+                        ApplyColor(absStart, match.Length, CommentColor);
+                        protectedSpans.Add((absStart, absStart + match.Length));
+                    }
                 }
 
                 // 2. Strings
@@ -868,8 +875,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                         continue;
                     }
 
-                    if (scriptCommands.Count == 0 ||
-                        scriptCommands.Contains(nameGroup.Value))
+                    if (ScriptCommands.Count == 0 ||
+                        ScriptCommands.Contains(nameGroup.Value))
                     {
                         ApplyColor(
                             absStart,

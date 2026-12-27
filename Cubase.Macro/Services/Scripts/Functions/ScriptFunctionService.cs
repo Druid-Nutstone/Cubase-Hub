@@ -891,6 +891,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         public CubaseKeyCommandCollection GetMidiCommands()
         {
+            this.InitialiseMidiCommands();
             return this.midiCommands;
         }
     }

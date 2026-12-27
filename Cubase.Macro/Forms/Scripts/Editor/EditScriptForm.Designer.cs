@@ -30,6 +30,8 @@
         {
             MainMenu = new MenuStrip();
             MainPanel = new Panel();
+            splitter1 = new Splitter();
+            FunctionPanel = new Panel();
             SuspendLayout();
             // 
             // MainMenu
@@ -42,17 +44,35 @@
             // 
             // MainPanel
             // 
-            MainPanel.Dock = DockStyle.Fill;
+            MainPanel.Dock = DockStyle.Left;
             MainPanel.Location = new Point(0, 24);
             MainPanel.Name = "MainPanel";
-            MainPanel.Size = new Size(1031, 547);
+            MainPanel.Size = new Size(830, 547);
             MainPanel.TabIndex = 1;
+            // 
+            // splitter1
+            // 
+            splitter1.Location = new Point(830, 24);
+            splitter1.Name = "splitter1";
+            splitter1.Size = new Size(4, 547);
+            splitter1.TabIndex = 2;
+            splitter1.TabStop = false;
+            // 
+            // FunctionPanel
+            // 
+            FunctionPanel.Dock = DockStyle.Fill;
+            FunctionPanel.Location = new Point(834, 24);
+            FunctionPanel.Name = "FunctionPanel";
+            FunctionPanel.Size = new Size(197, 547);
+            FunctionPanel.TabIndex = 3;
             // 
             // EditScriptForm
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1031, 571);
+            Controls.Add(FunctionPanel);
+            Controls.Add(splitter1);
             Controls.Add(MainPanel);
             Controls.Add(MainMenu);
             MainMenuStrip = MainMenu;
@@ -66,5 +86,7 @@
 
         private MenuStrip MainMenu;
         private Panel MainPanel;
+        private Splitter splitter1;
+        private Panel FunctionPanel;
     }
 }

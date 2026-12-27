@@ -1,5 +1,4 @@
 ﻿using Cubase.Macro.Models;
-using Cubase.Macro.Services.Scripts;
 using Cubase.Macro.Services.Scripts.MainService;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -90,9 +89,20 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             return this.editor.Text;
         }
 
-        public void LoadScript(string scriptContent, List<FunctionDeclaration>? functions)
+        public void LoadScript(string scriptContent)
         {
-            this.editor.LoadScriptText(scriptContent, functions);
+            this.editor.LoadScriptText(scriptContent);
+        }
+
+
+        public void InsertFunction(string function)
+        {
+            this.editor.InsertText(function);
+        }
+
+        public void SetFunctions(ScriptFunctionModelCollection scriptFunctionModels)
+        {
+            this.editor.Functions = scriptFunctionModels;
         }
     }
 }

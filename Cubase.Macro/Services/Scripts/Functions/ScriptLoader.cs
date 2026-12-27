@@ -137,6 +137,20 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return null;
         }
 
+        public string? GetImportScript(string importScriptName)
+        {
+            if (!Directory.Exists(CubaseMacroConstants.ScriptFolder))
+            {
+                return null;
+            }
+            var scriptFile = Path.Combine(CubaseMacroConstants.ScriptFolder, $"{importScriptName.Trim()}{CubaseMacroConstants.NutstoneCubaseScript}");
+            if (File.Exists(scriptFile))
+            {
+                return File.ReadAllText(scriptFile);
+            }
+            return null;
+        }
+
         public string GetExpandedScript(string scriptName, Action<string> onError)
         {
             var knownScripts = this.GetScripts(onError);

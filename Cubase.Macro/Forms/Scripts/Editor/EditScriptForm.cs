@@ -1,16 +1,25 @@
 ﻿using Cubase.Macro.Common.Models;
 using Cubase.Macro.Forms.Scripts.Editor;
+using Cubase.Macro.Models;
 using Cubase.Macro.Services.Scripts.Functions;
 using System.ComponentModel;
 using System.IO;
+using ScriptParameter = Cubase.Macro.Models.ScriptParameter;
 
 namespace Cubase.Macro.Forms.Scripts
 {
     public partial class EditScriptForm : Form
     {
+        private const int WM_SETREDRAW = 0x000B;
+
         private readonly IServiceProvider serviceProvider;
 
         private ScriptEditorControl editorControl;
+
+        private FunctionHelperControl functionHelperControl;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public ScriptInfo Script { get; set; }
@@ -26,6 +35,15 @@ namespace Cubase.Macro.Forms.Scripts
             this.Initialise();
         }
 
+        private static void SetRedraw(Control control, bool enabled)
+        {
+            if (!control.IsHandleCreated) return;
+            SendMessage(control.Handle, WM_SETREDRAW, enabled ? (IntPtr)1 : IntPtr.Zero, IntPtr.Zero);
+            if (enabled)
+            {
+                control.Refresh();
+            }
+        }
 
         private void Initialise()
         {
@@ -35,6 +53,27 @@ namespace Cubase.Macro.Forms.Scripts
             };
             this.MainPanel.Controls.Clear();
             this.MainPanel.Controls.Add(this.editorControl);
+            this.functionHelperControl = new FunctionHelperControl(this.serviceProvider, this.editorControl, this.OnFunctionSelected);
+            this.FunctionPanel.Controls.Clear();
+            this.FunctionPanel.Controls.Add(this.functionHelperControl);
+        }
+
+        private void OnFunctionSelected(ScriptFunctionModel scriptFunction)
+        {
+            var functionTail = scriptFunction.Parameters.Count == 0 ? "()"
+                                                                    : BuildParameters(scriptFunction.Parameters);
+            var functionToInsert = $"{scriptFunction.Name}{functionTail}";
+            this.editorControl.InsertFunction(functionToInsert);
+        }
+
+        private string BuildParameters(List<ScriptParameter> scriptParameters)
+        {
+            var startTail = "(";
+            foreach (var param in scriptParameters)
+            {
+                startTail += param.Name + ",";
+            }
+            return startTail.Substring(0, startTail.Length - 1) + ")";
         }
 
         protected override void OnShown(EventArgs e)
@@ -44,7 +83,6 @@ namespace Cubase.Macro.Forms.Scripts
             {
                 this.Text = $"Edit Script - {Path.GetFileNameWithoutExtension(this.Script.ScriptPath)}";
                 this.LoadScript(File.ReadAllText(this.Script.ScriptPath));
-
             }
         }
 
@@ -53,8 +91,19 @@ namespace Cubase.Macro.Forms.Scripts
             var parser = new LexParser();
             var tokens = parser.Parse(scriptText);
             var scriptParser = new MacroParser(tokens);
-            var scriptFunctions = scriptParser.GetScriptFunctions();
-            this.editorControl.LoadScript(scriptText, scriptFunctions);
+            var metaData = scriptParser.ParseScriptMetaData((err) => { }, true);
+            this.SuspendLayout();
+            SetRedraw(this, false);
+            try
+            {
+                this.functionHelperControl.LoadFunctions(scriptText);
+                this.editorControl.LoadScript(scriptText);
+            }
+            finally
+            {
+                SetRedraw(this, true);
+                this.ResumeLayout(performLayout: true);
+            }
         }
 
         public void OpenScript()

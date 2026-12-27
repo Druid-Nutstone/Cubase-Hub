@@ -16,5 +16,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         string GetExpandedScript(string scriptName, Action<string> onError);
 
+        string? GetImportScript(string importScriptName);
+
     }
 }

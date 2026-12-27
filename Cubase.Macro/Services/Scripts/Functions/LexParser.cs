@@ -18,7 +18,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
             var tokens = new List<Token>();
 
             using LexicalParser parser = LexicalParserFactory.CreateFrom("""
-                standard comments
+                comments bounded by '///' and lineEnd or '//' and lineEnd or '/*' and '*/' report
                 keywords 'var', 'if', 'then', 'else', 'end', 'null',
                          'while', 'foreach', 'true', 'false', 'and', 'or',
                          'not', 'exit', 'function', 'return', 'for', 'in',

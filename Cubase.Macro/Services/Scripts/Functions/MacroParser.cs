@@ -8,12 +8,22 @@ namespace Cubase.Macro.Services.Scripts.Functions
     public class MacroParser
     {
         private readonly List<Token> _tokens;
+
+        private readonly List<CommentToken> _docComments;
         private int _position;
         private Action<string> OnError;
 
         public MacroParser(IEnumerable<Token> tokens)
         {
-            _tokens = tokens
+            var tokenList = tokens.ToList();
+
+            _docComments = tokenList
+                .OfType<CommentToken>()
+                .Where(c => c.Text.TrimStart().StartsWith("///"))
+                .OrderBy(c => c.Line)
+                .ToList();
+
+            _tokens = tokenList
                 .Where(t => t is not WhitespaceToken &&
                             t is not CommentToken)
                 .ToList();
@@ -215,7 +225,15 @@ namespace Cubase.Macro.Services.Scripts.Functions
         {
             try
             {
-                return ParseScriptMetaData(onError).Statements;
+                var parsedStatements = ParseScriptMetaData(onError);
+                if (parsedStatements != null)
+                {
+                    return parsedStatements.Statements;
+                }
+                else
+                {
+                    return new List<Statement>();
+                }
             }
             catch (Exception ex)
             {
@@ -318,6 +336,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (Current is not IdToken)
                 throw Error("Expected function name.");
 
+            int functionLine = Current?.Line ?? 0;
+
             string functionName = Advance().Text;
 
             Expect("(");
@@ -341,7 +361,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
             var function = new FunctionDeclaration
             {
                 Name = functionName,
-                Parameters = parameters // match your FunctionDeclaration property name
+                Parameters = parameters, // match your FunctionDeclaration property name
+                Help = ExtractDocHelpBeforeLine(functionLine)
             };
 
             while (Current != null && !IsEndFunction())
@@ -359,6 +380,89 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return function;
         }
 
+        private FunctionHelp? ExtractDocHelpBeforeLine(int declarationLine)
+        {
+            if (_docComments.Count == 0 || declarationLine <= 1)
+                return null;
+
+            // Collect contiguous /// comments ending at declarationLine - 1.
+            var commentsByLine = _docComments
+                .GroupBy(c => c.Line)
+                .ToDictionary(g => g.Key, g => g.Last().Text);
+
+            int line = declarationLine - 1;
+            if (!commentsByLine.ContainsKey(line))
+                return null;
+
+            var block = new List<string>();
+            while (line > 0 && commentsByLine.TryGetValue(line, out string? text))
+            {
+                block.Add(text);
+                line--;
+            }
+
+            block.Reverse();
+
+            var help = new FunctionHelp();
+            var summaryLines = new List<string>();
+
+            var returnLines = new List<string>();
+
+            foreach (string rawLine in block)
+            {
+                string text = rawLine.TrimStart();
+                if (text.StartsWith("///"))
+                    text = text[3..].Trim();
+
+                if (text.StartsWith("@param ", StringComparison.OrdinalIgnoreCase))
+                {
+                    string rest = text[7..].TrimStart();
+                    int spaceIdx = rest.IndexOfAny(new[] { ' ', '\t' });
+                    if (spaceIdx > 0)
+                    {
+                        string paramName = rest[..spaceIdx].Trim();
+                        string paramDesc = rest[(spaceIdx + 1)..].Trim();
+                        help.Parameters[paramName] = paramDesc;
+                    }
+                    else if (rest.Length > 0)
+                    {
+                        help.Parameters[rest] = string.Empty;
+                    }
+                }
+                else if (TryExtractTag(text, "@returns", out string returnDesc) ||
+                         TryExtractTag(text, "@return", out returnDesc))
+                {
+                    if (!string.IsNullOrWhiteSpace(returnDesc))
+                        returnLines.Add(returnDesc);
+                }
+                else if (!string.IsNullOrWhiteSpace(text))
+                {
+                    summaryLines.Add(text);
+                }
+            }
+
+            help.Summary = string.Join(" ", summaryLines);
+            help.Returns = returnLines.Count > 0 ? string.Join(" ", returnLines) : null;
+            return help;
+        }
+
+        private static bool TryExtractTag(string text, string tag, out string value)
+        {
+            value = string.Empty;
+
+            if (!text.StartsWith(tag, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (text.Length == tag.Length)
+                return true;
+
+            char next = text[tag.Length];
+            if (!char.IsWhiteSpace(next) && next != ':')
+                return false;
+
+            value = text[tag.Length..].TrimStart(' ', '\t', ':').Trim();
+            return true;
+        }
 
         private ReturnStatement ParseReturnStatement()
         {
