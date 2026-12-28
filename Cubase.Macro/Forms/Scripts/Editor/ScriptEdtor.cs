@@ -1,8 +1,8 @@
-﻿
-using Cubase.Macro.Common.Models;
-using Cubase.Macro.Models;
+﻿using Cubase.Macro.Models;
 using Cubase.Macro.Services.Scripts;
 using Cubase.Macro.Services.Scripts.Functions;
+using Cubase.Macro.Services.Scripts.MainService;
+using Microsoft.Extensions.DependencyInjection;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -76,9 +76,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
         private readonly IServiceProvider serviceProvider;
 
-        private CubaseScriptCommandCollection functions;
-        private CubaseKeyCommandCollection midiFunctions;
-
+        private readonly IScriptService scriptService;
 
         // ==========================================
         // EDITOR STATE
@@ -196,6 +194,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             string text) : base()
         {
             this.serviceProvider = serviceProvider;
+            this.scriptService = serviceProvider.GetService<IScriptService>();
             this.OnError = onError;
 
             this.BorderStyle = BorderStyle.None;
@@ -506,7 +505,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
             try
             {
-                var metaData = macroParser.ParseScriptMetaData((err) =>
+                var metaData = this.scriptService.GetScriptFromText(this.Text, (err) =>
                 {
                     if (err.StartsWith("Line "))
                     {
@@ -521,8 +520,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                     }
                     OnError?.Invoke(err);
 
-                }, true);
-                this.ScriptFunctions = macroParser.GetScriptFunctions();
+                });
+                this.ScriptFunctions = metaData?.GetScriptFunctions();
             }
             catch (Exception ex)
             {

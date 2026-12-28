@@ -8,12 +8,32 @@ namespace Cubase.Macro.Services.Scripts.Functions
     {
         private sealed record ScriptFileInfo(string FullPath, DateTime LastModified);
 
+
+        public string? GetFullyQualifiedScriptName(string scriptName, Action<string> onError)
+        {
+            if (!Directory.Exists(CubaseMacroConstants.ScriptFolder))
+            {
+                onError($"Cubase script directory {CubaseMacroConstants.ScriptFolder} does not exist");
+                return null;
+            }
+            scriptName = !Path.HasExtension(scriptName) ? Path.Combine(CubaseMacroConstants.ScriptFolder, scriptName) : scriptName;
+            if (!File.Exists(scriptName))
+            {
+                onError($"{scriptName} does not exist");
+                return null;
+            }
+            return scriptName;
+        }
+
+
         public ScriptCollection GetScripts(Action<string> onError)
         {
             // get scripts
+
             if (!Directory.Exists(CubaseMacroConstants.ScriptFolder))
             {
-                return new ScriptCollection();
+                onError($"Cubase script directory {CubaseMacroConstants.ScriptFolder} does not exist");
+                return null;
             }
 
             var scriptFiles = new DirectoryInfo(CubaseMacroConstants.ScriptFolder)

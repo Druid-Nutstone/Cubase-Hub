@@ -17,5 +17,9 @@ namespace Cubase.Macro.Services.Scripts.MainService
 
         CubaseKeyCommandCollection GetMidiCommands();
 
+        MacroScriptMetaData? GetScriptFromText(string text, Action<string> onError);
+
+        MacroScriptMetaData? GetScriptFromFile(string fileName, Action<string> onError);
+
     }
 }

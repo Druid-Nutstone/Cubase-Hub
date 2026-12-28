@@ -103,16 +103,19 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.imports = new();
             this.InitialiseInternalMidiAndFunctions();
             var metaData = this.GetMetaData(scriptText);
-            GetLocalFunctions(metaData, ScriptFunctionSource.Local);
-            ProcessScriptMetaDataImports(metaData);
+            if (metaData != null)
+            {
+                GetLocalFunctions(metaData, ScriptFunctionSource.Local);
+                ProcessScriptMetaDataImports(metaData);
+            }
         }
 
-        private MacroScriptMetaData GetMetaData(string scriptText)
+        private MacroScriptMetaData? GetMetaData(string scriptText)
         {
-            var lexParser = new LexParser();
-            var tokens = lexParser.Parse(scriptText);
-            var scriptParser = new MacroParser(tokens);
-            return scriptParser.ParseScriptMetaData((err) => { }, true);
+            return this.scriptService.GetScriptFromText(scriptText, (err) =>
+            {
+                MessageBox.Show($"Could not load script {err}");
+            });
         }
 
         private void LoadImportFunctions(string import)
@@ -170,25 +173,28 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                       .ToList();
                 foreach (var func in scriptFunctions)
                 {
+
                     this.functions.Add(new ScriptFunctionModel()
                     {
                         Name = func.Name,
                         Description = func.Help?.Summary,
                         Returns = func.Help?.Returns,
                         Source = scriptFunctionSource,
-                        Parameters = GetScriptParameters(func.Parameters, func.Help.Parameters)
+                        Parameters = GetScriptParameters(func.Parameters, func?.Help?.Parameters)
 
                     });
                 }
             }
         }
 
-        private List<ScriptParameter> GetScriptParameters(List<string> scriptParameters, Dictionary<string, string> helpParameters)
+        private List<ScriptParameter> GetScriptParameters(List<string> scriptParameters, Dictionary<string, string>? helpParameters)
         {
             var paramList = new List<ScriptParameter>();
             foreach (var p in scriptParameters)
             {
-                var value = helpParameters.ContainsKey(p) ? helpParameters[p] : "unknown";
+                var value = helpParameters != null
+                            ? (helpParameters.ContainsKey(p) ? helpParameters[p] : "unknown")
+                            : "unknown";
                 paramList.Add(new ScriptParameter() { Name = p, Value = value });
             }
             return paramList;

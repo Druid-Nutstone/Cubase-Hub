@@ -13,6 +13,16 @@ namespace Cubase.Macro.Services.Scripts
 
         public string? Name => Metadata.TryGetValue("Name", out var value) ? value : null;
         public string? Description => Metadata.TryGetValue("Description", out var value) ? value : null;
+        public List<FunctionDeclaration>? GetScriptFunctions()
+        {
+            if (Statements != null)
+            {
+                return Statements.OfType<FunctionDeclaration>().ToList();
+            }
+            return null;
+        }
+
+
     }
 
 

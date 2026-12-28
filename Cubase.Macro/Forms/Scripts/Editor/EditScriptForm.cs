@@ -2,6 +2,8 @@
 using Cubase.Macro.Forms.Scripts.Editor;
 using Cubase.Macro.Models;
 using Cubase.Macro.Services.Scripts.Functions;
+using Cubase.Macro.Services.Scripts.MainService;
+using Microsoft.Extensions.DependencyInjection;
 using System.ComponentModel;
 using System.IO;
 using ScriptParameter = Cubase.Macro.Models.ScriptParameter;
@@ -13,6 +15,8 @@ namespace Cubase.Macro.Forms.Scripts
         private const int WM_SETREDRAW = 0x000B;
 
         private readonly IServiceProvider serviceProvider;
+
+        private readonly IScriptService scriptService;
 
         private ScriptEditorControl editorControl;
 
@@ -30,6 +34,7 @@ namespace Cubase.Macro.Forms.Scripts
             InitializeComponent();
             this.StartPosition = FormStartPosition.CenterScreen;
             this.serviceProvider = serviceProvider;
+            this.scriptService = serviceProvider.GetService<IScriptService>();
             this.Text = "Edit Cubase Script";
             var menu = new EditScriptMenu(this.MainMenu, serviceProvider, this);
             this.Initialise();
@@ -88,10 +93,6 @@ namespace Cubase.Macro.Forms.Scripts
 
         private void LoadScript(string scriptText)
         {
-            var parser = new LexParser();
-            var tokens = parser.Parse(scriptText);
-            var scriptParser = new MacroParser(tokens);
-            var metaData = scriptParser.ParseScriptMetaData((err) => { }, true);
             this.SuspendLayout();
             SetRedraw(this, false);
             try

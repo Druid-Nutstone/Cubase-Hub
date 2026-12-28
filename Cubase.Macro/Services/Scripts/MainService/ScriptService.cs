@@ -55,7 +55,7 @@ namespace Cubase.Macro.Services.Scripts.MainService
                               Action<string> onProgress)
         {
             var tempScriptFile = Path.Combine(Path.GetTempPath(), "ScriptTemp.nln");
-            File.WriteAllText(tempScriptFile, text);
+            System.IO.File.WriteAllText(tempScriptFile, text);
             var statements = this.scriptLoader.LoadScriptFromFile(tempScriptFile, onError, onProgress, out ScriptInfo? scriptInfo);
             if (statements != null)
             {
@@ -88,7 +88,7 @@ namespace Cubase.Macro.Services.Scripts.MainService
 
             // save script to tempfile 
             var tempScriptFile = Path.Combine(Path.GetTempPath(), "ScriptTemp.nln");
-            File.WriteAllText(tempScriptFile, text);
+            System.IO.File.WriteAllText(tempScriptFile, text);
 
             var statements = this.scriptLoader.LoadScriptFromFile(tempScriptFile, onError, onProgress, out ScriptInfo? scriptInfo);
             if (statements != null)
@@ -201,6 +201,27 @@ namespace Cubase.Macro.Services.Scripts.MainService
 
         }
 
+        public MacroScriptMetaData? GetScriptFromText(string text, Action<string> onError)
+        {
+            var scriptParser = new MacroParser(new LexParser().Parse(text));
+            return scriptParser.ParseScriptMetaData(onError);
 
+        }
+
+        public MacroScriptMetaData? GetScriptFromFile(string fileName, Action<string> onError)
+        {
+            if (!Path.IsPathFullyQualified(fileName))
+            {
+                fileName = this.scriptLoader.GetFullyQualifiedScriptName(fileName, onError);
+            }
+            if (string.IsNullOrEmpty(fileName)) return null;
+            if (!System.IO.File.Exists(fileName))
+            {
+                onError($"File {fileName} does not exist");
+                return null;
+            }
+            var scriptText = System.IO.File.ReadAllText(fileName);
+            return GetScriptFromText(scriptText, onError);
+        }
     }
 }

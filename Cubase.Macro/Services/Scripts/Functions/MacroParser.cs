@@ -214,13 +214,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             throw Error("Unsupported parameter value.");
         }
 
-        public List<FunctionDeclaration> GetScriptFunctions()
-        {
-            return this.Parse(_ => { })
-                       .OfType<FunctionDeclaration>()
-                       .ToList();
-        }
-
         public List<Statement> Parse(Action<string> onError)
         {
             try
