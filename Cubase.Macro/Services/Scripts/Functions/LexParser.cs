@@ -23,7 +23,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
                          'while', 'foreach', 'true', 'false', 'and', 'or',
                          'not', 'exit', 'function', 'return', 'for', 'in',
                          'do', 'break', 'continue', 'switch', 'case',
-                         'default', 'try', 'catch', 'finally', 'throw'
+                         'default', 'try', 'catch', 'finally', 'throw',
+                         'class', 'property', 'as', 'new', 'string', 'number', 'boolean', 'bool', 'object', 'list', 'any'
                 identifiers
                 numbers
                 double quoted strings

@@ -1,5 +1,4 @@
-﻿
-using Cubase.Macro.Common.Models;
+﻿using Cubase.Macro.Common.Models;
 using Lex.Tokens;
 using System.Globalization;
 
@@ -256,6 +255,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (Match("var"))
                 return ParseVariableDeclaration();
 
+            if (Match("class"))
+                return ParseClassDeclaration();
+
             if (Match("function"))
                 return ParseFunctionDeclaration();
 
@@ -274,13 +276,157 @@ namespace Cubase.Macro.Services.Scripts.Functions
             if (Match("foreach"))
                 return ParseForEachStatement();
 
-            if (Current is IdToken && Peek()?.Text == "=")
-                return ParseAssignment();
+            // Assignment targets can be variables or member chains, e.g.
+            // preset.Name = "Vocal" or preset.EQ.LowCut = 100.
+            // Save the position because this is only a look-ahead parse.
+            if (Current is IdToken)
+            {
+                int savedPosition = _position;
+
+                Expression target = new VariableExpression
+                {
+                    Name = Advance().Text
+                };
+
+                target = ParsePostfixExpression(target);
+
+                if (Match("="))
+                {
+                    return new AssignmentStatement
+                    {
+                        Name = target is VariableExpression variable
+                            ? variable.Name
+                            : string.Empty,
+                        Target = target,
+                        Value = ParseExpression()
+                    };
+                }
+
+                _position = savedPosition;
+            }
 
             return new ExpressionStatement
             {
                 Expression = ParseExpression()
             };
+        }
+
+        // ==========================================
+        // CLASS DECLARATIONS
+        // ==========================================
+
+        // Example:
+        // class PluginPreset
+        //     property Name as string
+        //     property Enabled as boolean = true
+        //     property Items as List<someclass>
+        // end class
+        private ClassDeclaration ParseClassDeclaration()
+        {
+            if (Current is not IdToken)
+                throw Error("Expected class name.");
+
+            string className = Advance().Text;
+
+            var declaration = new ClassDeclaration
+            {
+                Name = className
+            };
+
+            while (Current != null && !IsEndClass())
+            {
+                if (Match("property"))
+                {
+                    declaration.Properties.Add(ParsePropertyDeclaration());
+                }
+                else
+                {
+                    throw Error("Expected a property declaration or 'end class'.");
+                }
+            }
+
+            if (Current == null)
+                throw Error($"Class '{className}' is missing 'end class'.");
+
+            Expect("end");
+            Expect("class");
+
+            return declaration;
+        }
+
+        private PropertyDeclaration ParsePropertyDeclaration()
+        {
+            if (Current is not IdToken)
+                throw Error("Expected property name.");
+
+            string propertyName = Advance().Text;
+
+            Expect("as");
+
+            if (Current == null)
+                throw Error("Expected property type.");
+
+            string typeName = Advance().Text;
+
+            ScriptType propertyType;
+            string? customTypeName = null;
+
+            switch (typeName.ToLowerInvariant())
+            {
+                case "any":
+                    propertyType = ScriptType.Any;
+                    break;
+                case "string":
+                    propertyType = ScriptType.String;
+                    break;
+                case "number":
+                    propertyType = ScriptType.Number;
+                    break;
+                case "boolean":
+                case "bool":
+                    propertyType = ScriptType.Boolean;
+                    break;
+                case "object":
+                    propertyType = ScriptType.Object;
+                    break;
+                case "list":
+                    propertyType = ScriptType.List;
+                    break;
+                default:
+                    // A type name not built into the language is treated as
+                    // another script-defined class, e.g. EQSettings.
+                    propertyType = ScriptType.Object;
+                    customTypeName = typeName;
+                    break;
+            }
+
+            string? elementTypeName = null;
+            if (propertyType == ScriptType.List && Match("<"))
+            {
+                if (Current == null)
+                    throw Error("Expected list element type after '<'.");
+
+                elementTypeName = Advance().Text;
+                Expect(">");
+            }
+
+            Expression? defaultValue = null;
+            if (Match("="))
+                defaultValue = ParseExpression();
+
+            return new PropertyDeclaration
+            {
+                Name = propertyName,
+                Type = propertyType,
+                CustomTypeName = customTypeName,
+                ElementTypeName = elementTypeName,
+                DefaultValue = defaultValue
+            };
+        }
+
+        private bool IsEndClass()
+        {
+            return Is("end") && IsNext("class");
         }
 
         // ==========================================
@@ -297,23 +443,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             Expect("=");
 
             return new VariableDeclaration
-            {
-                Name = name,
-                Value = ParseExpression()
-            };
-        }
-
-        // ==========================================
-        // ASSIGNMENT
-        // ==========================================
-
-        private Statement ParseAssignment()
-        {
-            string name = Advance().Text;
-
-            Expect("=");
-
-            return new AssignmentStatement
             {
                 Name = name,
                 Value = ParseExpression()
@@ -815,6 +944,34 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     return new LiteralExpression { Value = false };
             }
 
+            // New script object or generic list: new PluginPreset(), new List<someclass>()
+            if (Match("new"))
+            {
+                if (Current == null)
+                    throw Error("Expected type name after 'new'.");
+
+                string className = Advance().Text;
+                string? genericTypeArgument = null;
+
+                if (Match("<"))
+                {
+                    if (Current == null)
+                        throw Error("Expected generic type argument after '<'.");
+
+                    genericTypeArgument = Advance().Text;
+                    Expect(">");
+                }
+
+                Expect("(");
+
+                return new NewExpression
+                {
+                    ClassName = className,
+                    GenericTypeArgument = genericTypeArgument,
+                    Arguments = ParseArgumentList()
+                };
+            }
+
             // Identifier: lambda parameter, function call or variable.
             // Lambda syntax: item => item.Name == "Audio"
             if (Current is IdToken)
@@ -920,4 +1077,3 @@ namespace Cubase.Macro.Services.Scripts.Functions
         }
     }
 }
-

@@ -1,5 +1,4 @@
-﻿
-namespace Cubase.Macro.Services.Scripts
+﻿namespace Cubase.Macro.Services.Scripts
 {
     public abstract class Statement
     {
@@ -58,10 +57,12 @@ namespace Cubase.Macro.Services.Scripts
     public class FunctionDeclaration : Statement
     {
         public string Name { get; set; }
-        public List<string> Parameters { get; set; } = new();
-        public List<Statement> BodyStatements { get; set; } = new();
-        public FunctionHelp? Help { get; set; } = new();
 
+        public List<string> Parameters { get; set; } = new();
+
+        public List<Statement> BodyStatements { get; set; } = new();
+
+        public FunctionHelp? Help { get; set; } = new();
     }
 
     public class ReturnStatement : Statement
@@ -72,6 +73,7 @@ namespace Cubase.Macro.Services.Scripts
     public class WhileStatement : Statement
     {
         public Expression Condition { get; set; }
+
         public List<Statement> BodyStatements { get; set; } = new();
     }
 
@@ -116,6 +118,7 @@ namespace Cubase.Macro.Services.Scripts
     public class MacroFunction
     {
         public string Name { get; set; }
+
         public List<Statement> BodyStatements { get; set; } = new();
     }
 
@@ -161,5 +164,66 @@ namespace Cubase.Macro.Services.Scripts
         public string MethodName { get; set; }
 
         public List<Expression> Arguments { get; set; } = new();
+    }
+
+    // ============================================================
+    // USER-DEFINED CLASSES AND OBJECTS
+    // ============================================================
+
+    public enum ScriptType
+    {
+        Any,
+        String,
+        Number,
+        Boolean,
+        Object,
+        List
+    }
+
+    // class PluginPreset ... end class
+    public class ClassDeclaration : Statement
+    {
+        public string Name { get; set; }
+
+        public List<PropertyDeclaration> Properties { get; set; } = new();
+    }
+
+    // property Name as string
+    // property Items as List<someclass>
+    public class PropertyDeclaration
+    {
+        public string Name { get; set; }
+
+        public ScriptType Type { get; set; } = ScriptType.Any;
+
+        // Optional default value.
+        // Example: property Enabled as boolean = true
+        public Expression? DefaultValue { get; set; }
+
+        // Used for custom class types, e.g. property EQ as EQSettings
+        public string? CustomTypeName { get; set; }
+
+        // Used for generic list element types, e.g. List<someclass>
+        public string? ElementTypeName { get; set; }
+    }
+
+    // new PluginPreset() or new List<someclass>()
+    public class NewExpression : Expression
+    {
+        public string ClassName { get; set; }
+
+        public string? GenericTypeArgument { get; set; }
+
+        public List<Expression> Arguments { get; set; } = new();
+    }
+
+    // Optional object initialiser:
+    // new PluginPreset { Name = "Vocal", Enabled = true }
+    public class ObjectInitializerExpression : Expression
+    {
+        public Expression Target { get; set; }
+
+        public Dictionary<string, Expression> Properties { get; set; } =
+            new(StringComparer.OrdinalIgnoreCase);
     }
 }

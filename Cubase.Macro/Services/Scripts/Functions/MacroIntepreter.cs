@@ -20,6 +20,68 @@ namespace Cubase.Macro.Services.Scripts.Functions
         }
     }
 
+    /// <summary>
+    /// Runtime instance of a class declared in the macro language.
+    /// Properties are stored case-insensitively and remain available to JSON
+    /// serializers through the Properties dictionary.
+    /// </summary>
+    public sealed class ScriptObject
+    {
+        public string ClassName { get; set; } = string.Empty;
+
+        public Dictionary<string, object?> Properties { get; set; } =
+            new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+
+        // Parameterless constructor also allows System.Text.Json to
+        // reconstruct the object when loading a saved instance.
+        public ScriptObject()
+        {
+        }
+
+        public ScriptObject(string className)
+        {
+            ClassName = className;
+        }
+
+        public bool TryGetProperty(string name, out object? value)
+        {
+            return Properties.TryGetValue(name, out value);
+        }
+
+        public void SetProperty(string name, object? value)
+        {
+            Properties[name] = value;
+        }
+
+        public override string ToString()
+        {
+            return $"{ClassName} object";
+        }
+    }
+
+    /// <summary>
+    /// Runtime instance of a generic list declared in the macro language,
+    /// e.g. new List&lt;someclass&gt;().
+    /// </summary>
+    public sealed class ScriptList : List<object?>
+    {
+        public string ElementTypeName { get; set; } = string.Empty;
+
+        public ScriptList()
+        {
+        }
+
+        public ScriptList(string elementTypeName)
+        {
+            ElementTypeName = elementTypeName;
+        }
+
+        public override string ToString()
+        {
+            return $"List<{ElementTypeName}> ({Count} items)";
+        }
+    }
+
     public class MacroIntepreter : IMacroIntepreter
     {
         private const int MaxLoopIterations = 100_000;
@@ -32,6 +94,10 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private readonly Dictionary<string, FunctionDeclaration> userFunctions =
             new Dictionary<string, FunctionDeclaration>(
+                StringComparer.OrdinalIgnoreCase);
+
+        private readonly Dictionary<string, ClassDeclaration> userClasses =
+            new Dictionary<string, ClassDeclaration>(
                 StringComparer.OrdinalIgnoreCase);
 
         private Action<string> OnError;
@@ -80,6 +146,11 @@ namespace Cubase.Macro.Services.Scripts.Functions
             this.variables = new LexVariableCollection();
 
             this.userFunctions.Clear();
+            this.userClasses.Clear();
+
+            // Register classes before executing the script so instances can
+            // be created before their class declaration appears in the file.
+            RegisterClasses(statements);
 
             // populate any variables that were passed in via the scriptInfo
             if (scriptInfo?.Parameters != null)
@@ -99,9 +170,11 @@ namespace Cubase.Macro.Services.Scripts.Functions
             // This allows a function to be called before its declaration.
             RegisterFunctions(statements);
 
-            // Execute the main script, skipping function declarations.
+            // Execute the main script, skipping declarations which have
+            // already been registered.
             var mainStatements = statements
-                .Where(s => s is not FunctionDeclaration)
+                .Where(s => s is not FunctionDeclaration &&
+                            s is not ClassDeclaration)
                 .ToList();
 
             ProcessStatementList(mainStatements);
@@ -114,6 +187,24 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // ==========================================
         // REGISTER USER FUNCTIONS
         // ==========================================
+
+        private void RegisterClasses(List<Statement> statements)
+        {
+            foreach (var statement in statements)
+            {
+                if (statement is not ClassDeclaration classDeclaration)
+                    continue;
+
+                if (userClasses.ContainsKey(classDeclaration.Name))
+                {
+                    OnError($"Class '{classDeclaration.Name}' has already been declared.");
+                    continue;
+                }
+
+                Log($"Registering class '{classDeclaration.Name}'");
+                userClasses.Add(classDeclaration.Name, classDeclaration);
+            }
+        }
 
         private void RegisterFunctions(List<Statement> statements)
         {
@@ -146,10 +237,208 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private void ProcessAssignment(AssignmentStatement assignment)
         {
-            var existingVar = variables.GetVariableByName(assignment.Name)
-                              ?? variables.AddVariable(assignment.Name);
+            // Newer parser versions populate Target for both ordinary
+            // variable assignments and member assignments.
+            if (assignment.Target is VariableExpression variableTarget)
+            {
+                var variable = variables.GetVariableByName(variableTarget.Name)
+                               ?? variables.AddVariable(variableTarget.Name);
 
-            EvaluateAndAssign(assignment.Value, existingVar);
+                EvaluateAndAssign(assignment.Value, variable);
+                return;
+            }
+
+            if (assignment.Target is MemberAccessExpression memberTarget)
+            {
+                object? instance = EvaluateExpression(memberTarget.Target);
+                object? value = EvaluateExpression(assignment.Value);
+
+                if (instance == null)
+                {
+                    OnError(
+                        $"Cannot assign property '{memberTarget.MemberName}' on a null object.");
+                    return;
+                }
+
+                SetMemberValue(instance, memberTarget.MemberName, value);
+                return;
+            }
+
+            // Backwards compatibility with AST assignments created by the
+            // previous parser, where Target was not populated.
+            if (assignment.Target == null &&
+                !string.IsNullOrWhiteSpace(assignment.Name))
+            {
+                var existingVar = variables.GetVariableByName(assignment.Name)
+                                  ?? variables.AddVariable(assignment.Name);
+
+                EvaluateAndAssign(assignment.Value, existingVar);
+                return;
+            }
+
+            OnError("The left-hand side of an assignment must be a variable or property.");
+        }
+
+        private void SetMemberValue(
+            object target,
+            string memberName,
+            object? value)
+        {
+            if (target is ScriptObject scriptObject)
+            {
+                if (!scriptObject.Properties.ContainsKey(memberName))
+                {
+                    OnError(
+                        $"Class '{scriptObject.ClassName}' does not contain property '{memberName}'.");
+                    return;
+                }
+
+                var declaration = userClasses.TryGetValue(
+                    scriptObject.ClassName,
+                    out var classDefinition)
+                    ? classDefinition.Properties.FirstOrDefault(
+                        p => p.Name.Equals(memberName, StringComparison.OrdinalIgnoreCase))
+                    : null;
+
+                if (declaration != null && !IsValidPropertyValue(declaration, value))
+                {
+                    OnError(
+                        $"Value assigned to '{scriptObject.ClassName}.{memberName}' " +
+                        $"is not compatible with declared type '{declaration.CustomTypeName ?? declaration.Type.ToString()}'.");
+                    return;
+                }
+
+                scriptObject.SetProperty(memberName, value);
+                Log($"Set {scriptObject.ClassName}.{memberName} = {value ?? "<null>"}");
+                return;
+            }
+
+            if (target is IDictionary dictionary)
+            {
+                dictionary[memberName] = value;
+                return;
+            }
+
+            Type type = target.GetType();
+
+            var property = type.GetProperty(
+                memberName,
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+
+            if (property != null)
+            {
+                if (!property.CanWrite)
+                {
+                    OnError($"Property '{memberName}' on '{type.Name}' is not writable.");
+                    return;
+                }
+
+                try
+                {
+                    property.SetValue(target, ConvertForMember(value, property.PropertyType));
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    OnError(
+                        $"Could not assign property '{memberName}' on '{type.Name}': {ex.GetBaseException().Message}");
+                    return;
+                }
+            }
+
+            var field = type.GetField(
+                memberName,
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+
+            if (field != null)
+            {
+                try
+                {
+                    field.SetValue(target, ConvertForMember(value, field.FieldType));
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    OnError(
+                        $"Could not assign field '{memberName}' on '{type.Name}': {ex.GetBaseException().Message}");
+                    return;
+                }
+            }
+
+            OnError($"Member '{memberName}' was not found on type '{type.Name}'.");
+        }
+
+        private bool IsValidPropertyValue(
+            PropertyDeclaration declaration,
+            object? value)
+        {
+            if (value == null)
+                return true;
+
+            if (!string.IsNullOrWhiteSpace(declaration.CustomTypeName))
+            {
+                return value is ScriptObject scriptObject &&
+                       scriptObject.ClassName.Equals(
+                           declaration.CustomTypeName,
+                           StringComparison.OrdinalIgnoreCase);
+            }
+
+            return declaration.Type switch
+            {
+                ScriptType.Any => true,
+                ScriptType.String => value is string,
+                ScriptType.Number => IsNumeric(value),
+                ScriptType.Boolean => value is bool,
+                ScriptType.Object => value is ScriptObject || value is IDictionary,
+                ScriptType.List => value is IEnumerable && value is not string &&
+                    (string.IsNullOrWhiteSpace(declaration.ElementTypeName) ||
+                     (value is ScriptList scriptList &&
+                      scriptList.ElementTypeName.Equals(
+                          declaration.ElementTypeName,
+                          StringComparison.OrdinalIgnoreCase))),
+                _ => true
+            };
+        }
+
+        private bool IsValidListElementType(string elementTypeName)
+        {
+            return elementTypeName.ToLowerInvariant() is
+                       "any" or "string" or "number" or "int" or "double" or
+                       "bool" or "boolean" or "object"
+                   || userClasses.ContainsKey(elementTypeName);
+        }
+
+        private bool IsValidValueForTypeName(string typeName, object? value)
+        {
+            if (value == null)
+                return true;
+
+            return typeName.ToLowerInvariant() switch
+            {
+                "any" => true,
+                "string" => value is string,
+                "number" or "int" or "double" => IsNumeric(value),
+                "bool" or "boolean" => value is bool,
+                "object" => value is ScriptObject || value is IDictionary,
+                _ => value is ScriptObject scriptObject &&
+                     scriptObject.ClassName.Equals(typeName, StringComparison.OrdinalIgnoreCase)
+            };
+        }
+
+        private static object? ConvertForMember(object? value, Type targetType)
+        {
+            if (value == null)
+                return null;
+
+            Type actualTargetType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+
+            if (actualTargetType.IsInstanceOfType(value))
+                return value;
+
+            if (actualTargetType.IsEnum)
+                return Enum.Parse(actualTargetType, Convert.ToString(value, CultureInfo.InvariantCulture)!, true);
+
+            return Convert.ChangeType(value, actualTargetType, CultureInfo.InvariantCulture);
         }
 
         private void EvaluateAndAssign(
@@ -197,6 +486,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
                         return result;
 
                     case FunctionDeclaration:
+                    case ClassDeclaration:
+                        // Declarations are registered before main execution.
                         break;
 
                     case VariableDeclaration varDecl:
@@ -402,6 +693,9 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 MemberAccessExpression memberAccess =>
                     ProcessMemberAccessExpression(memberAccess),
 
+                NewExpression newExpression =>
+                    ProcessNewExpression(newExpression),
+
                 LambdaExpression lambda =>
                     new ScriptLambda(lambda.ParameterName, lambda.Body),
 
@@ -410,6 +704,80 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                 _ => null
             };
+        }
+
+        // ==========================================
+        // CLASS & GENERIC LIST INSTANCE CREATION
+        // ==========================================
+
+        private object? ProcessNewExpression(NewExpression expression)
+        {
+            if (expression.ClassName.Equals("List", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(expression.GenericTypeArgument))
+                {
+                    OnError("List requires a generic type argument, e.g. new List<someclass>().");
+                    return null;
+                }
+
+                if (expression.Arguments.Count > 0)
+                {
+                    OnError($"List<{expression.GenericTypeArgument}> does not accept constructor arguments.");
+                    return null;
+                }
+
+                if (!IsValidListElementType(expression.GenericTypeArgument))
+                {
+                    OnError($"List element type '{expression.GenericTypeArgument}' is not a valid type or declared class.");
+                    return null;
+                }
+
+                Log($"Created instance of List<{expression.GenericTypeArgument}>");
+                return new ScriptList(expression.GenericTypeArgument);
+            }
+
+            if (!userClasses.TryGetValue(expression.ClassName, out var declaration))
+            {
+                OnError($"Class '{expression.ClassName}' has not been declared.");
+                return null;
+            }
+
+            if (expression.Arguments.Count > 0)
+            {
+                OnError(
+                    $"Class '{expression.ClassName}' does not define a constructor. " +
+                    "Use an empty argument list: new " + expression.ClassName + "().");
+                return null;
+            }
+
+            var instance = new ScriptObject(declaration.Name);
+
+            // Create every declared property first. This means an unset
+            // property is still known to the runtime and can be assigned.
+            foreach (var property in declaration.Properties)
+                instance.SetProperty(property.Name, null);
+
+            // Apply declared defaults after all property names exist.
+            foreach (var property in declaration.Properties)
+            {
+                if (property.DefaultValue == null)
+                    continue;
+
+                object? defaultValue = EvaluateExpression(property.DefaultValue);
+
+                if (!IsValidPropertyValue(property, defaultValue))
+                {
+                    OnError(
+                        $"Default value for '{declaration.Name}.{property.Name}' " +
+                        $"is not compatible with declared type '{property.CustomTypeName ?? property.Type.ToString()}'.");
+                    continue;
+                }
+
+                instance.SetProperty(property.Name, defaultValue);
+            }
+
+            Log($"Created instance of class '{declaration.Name}'");
+            return instance;
         }
 
         // ==========================================
@@ -476,6 +844,53 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 return null;
             }
 
+            string method = call.MethodName.ToLowerInvariant();
+
+            if (target is ScriptList scriptList)
+            {
+                switch (method)
+                {
+                    case "add":
+                        {
+                            if (call.Arguments.Count != 1)
+                            {
+                                OnError($"Method 'add' expects 1 argument, received {call.Arguments.Count}.");
+                                return null;
+                            }
+
+                            object? item = EvaluateExpression(call.Arguments[0]);
+                            if (!IsValidValueForTypeName(scriptList.ElementTypeName, item))
+                            {
+                                OnError(
+                                    $"Cannot add '{item?.GetType().Name ?? "null"}' to List<{scriptList.ElementTypeName}>.");
+                                return null;
+                            }
+
+                            scriptList.Add(item);
+                            Log($"Added item to List<{scriptList.ElementTypeName}> (Count: {scriptList.Count}).");
+                            return null;
+                        }
+
+                    case "remove":
+                        {
+                            if (call.Arguments.Count != 1)
+                            {
+                                OnError($"Method 'remove' expects 1 argument, received {call.Arguments.Count}.");
+                                return null;
+                            }
+
+                            object? item = EvaluateExpression(call.Arguments[0]);
+                            return scriptList.Remove(item);
+                        }
+
+                    case "clear":
+                        {
+                            scriptList.Clear();
+                            return null;
+                        }
+                }
+            }
+
             if (target is not IEnumerable enumerable || target is string)
             {
                 OnError(
@@ -485,7 +900,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
 
             var items = enumerable.Cast<object?>().ToList();
-            string method = call.MethodName.ToLowerInvariant();
 
             switch (method)
             {
@@ -736,7 +1150,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
         }
 
-
         // ==========================================
         // CONDITIONS
         // ==========================================
@@ -783,6 +1196,20 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
 
             Type type = target.GetType();
+
+            // Support instances of classes declared in the macro script.
+            if (target is ScriptObject scriptObject)
+            {
+                if (scriptObject.TryGetProperty(expression.MemberName, out var scriptValue))
+                {
+                    Log($"Member access: {scriptObject.ClassName}.{expression.MemberName} = {scriptValue ?? "<null>"}");
+                    return scriptValue;
+                }
+
+                OnError(
+                    $"Class '{scriptObject.ClassName}' does not contain property '{expression.MemberName}'.");
+                return null;
+            }
 
             // Support dictionaries.
             if (target is IDictionary dictionary)

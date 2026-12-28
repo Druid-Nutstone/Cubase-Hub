@@ -113,7 +113,20 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                 "true",
                 "false",
                 "foreach",
-                "end foreach"
+                "end foreach",
+                "class",
+                "end class",
+                "property",
+                "as",
+                "new",
+                "string",
+                "number",
+                "boolean",
+                "bool",
+                "object",
+                "list",
+                "any",
+                "list"
             };
 
         //private static readonly Regex CommentRegex = new(
@@ -133,7 +146,7 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             RegexOptions.Compiled);
 
         private static readonly Regex KeywordRegex = new(
-            @"\bend\s+(?:if|while|function|foreach)\b|\b(?:if|then|else|var|while|exit|return|and|or|true|false|foreach)\b",
+            @"\bend\s+(?:if|while|function|foreach|class)\b|\b(?:if|then|else|var|while|exit|return|and|or|true|false|foreach|as|new|string|number|boolean|bool|object|list|any)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex FunctionCallRegex = new(
@@ -142,6 +155,16 @@ namespace Cubase.Macro.Forms.Scripts.Editor
 
         private static readonly Regex FunctionKeywordRegex = new(
             @"\bfunction\b",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        // Class and property declarations are highlighted separately from
+        // ordinary language keywords and function calls.
+        private static readonly Regex ClassDeclarationRegex = new(
+            @"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        private static readonly Regex PropertyDeclarationRegex = new(
+            @"\bproperty\s+([A-Za-z_][A-Za-z0-9_]*)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         // Cached regex for known Cubase commands.
@@ -158,6 +181,8 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         private Color StringColor { get; set; } = Color.SandyBrown;
         private Color FunctionColor { get; set; } = Color.Cyan;
         private Color KeywordColor { get; set; } = Color.Yellow;
+        private Color ClassColor { get; set; } = Color.Yellow;
+        private Color PropertyColor { get; set; } = Color.LightSkyBlue;
 
         private int indentSize = 4;
 
@@ -173,15 +198,15 @@ namespace Cubase.Macro.Forms.Scripts.Editor
         }
 
         private static readonly Regex BlockOpenRegex = new(
-            @"^\s*(?:if\b.*\bthen\b\s*(?!.*\bend\s+if\b)|while\b|foreach\b|function\b)",
+            @"^\s*(?:if\b.*\bthen\b\s*(?!.*\bend\s+if\b)|while\b|foreach\b|function\b|class\b)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex BlockDedenterRegex = new(
-            @"^\s*(?:else\b|end\s+(?:if|while|foreach|function)\b)",
+            @"^\s*(?:else\b|end\s+(?:if|while|foreach|function|class)\b)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex BlockCloseRegex = new(
-            @"^\s*end\s+(?:if|while|foreach|function)\b",
+            @"^\s*end\s+(?:if|while|foreach|function|class)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         // ==========================================
@@ -416,8 +441,10 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.Text =
                 $"[Description(\"Description here\")]{Environment.NewLine}" +
                 $"[Name(\"Name of the script here\")]{Environment.NewLine}" +
-                $"\\\\ Define parameter - Name, Value, IsPersisted (i.e this parameter is save to disk){Environment.NewLine}" +
-                $"\\\\ [Parameter(\"Parameter name\", true, false)]{Environment.NewLine}";
+                $"// Define parameter - Name, Value, IsPersisted (i.e this parameter is save to disk){Environment.NewLine}" +
+                $"// [Parameter(\"Parameter name\", true, false)]{Environment.NewLine}" +
+                $"// import an existing script{Environment.NewLine}" +
+                $"// [Import(\"script name\"]{Environment.NewLine}";
         }
 
         // ==========================================
@@ -706,6 +733,12 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                         }
                     }
                 }
+
+                // 7. Class and property declarations.
+                ColorizeClassAndPropertyDeclarations(
+                    text,
+                    0,
+                    protectedSpans);
             }
             finally
             {
@@ -915,6 +948,12 @@ namespace Cubase.Macro.Forms.Scripts.Editor
                         }
                     }
                 }
+
+                // 7. Class and property declarations.
+                ColorizeClassAndPropertyDeclarations(
+                    lineText,
+                    lineStart,
+                    protectedSpans);
             }
             finally
             {
@@ -1043,6 +1082,48 @@ namespace Cubase.Macro.Forms.Scripts.Editor
             this.SelectionStart = start;
             this.SelectionLength = length;
             this.SelectionColor = color;
+        }
+
+        // ==========================================
+        // CLASS / PROPERTY DECLARATION COLOURING
+        // ==========================================
+
+        private void ColorizeClassAndPropertyDeclarations(
+            string text,
+            int absoluteOffset,
+            List<(int Start, int End)> protectedSpans)
+        {
+            foreach (Match match in ClassDeclarationRegex.Matches(text))
+            {
+                int keywordStart = absoluteOffset + match.Index;
+                int nameStart = absoluteOffset + match.Groups[1].Index;
+
+                if (IsInsideSpan(keywordStart, protectedSpans) ||
+                    IsInsideSpan(nameStart, protectedSpans))
+                {
+                    continue;
+                }
+
+                // Colour both the "class" keyword and its declared name.
+                ApplyColor(keywordStart, "class".Length, ClassColor);
+                ApplyColor(nameStart, match.Groups[1].Length, ClassColor);
+            }
+
+            foreach (Match match in PropertyDeclarationRegex.Matches(text))
+            {
+                int keywordStart = absoluteOffset + match.Index;
+                int nameStart = absoluteOffset + match.Groups[1].Index;
+
+                if (IsInsideSpan(keywordStart, protectedSpans) ||
+                    IsInsideSpan(nameStart, protectedSpans))
+                {
+                    continue;
+                }
+
+                // Colour both the "property" keyword and its declared name.
+                ApplyColor(keywordStart, "property".Length, PropertyColor);
+                ApplyColor(nameStart, match.Groups[1].Length, PropertyColor);
+            }
         }
 
         // ==========================================
