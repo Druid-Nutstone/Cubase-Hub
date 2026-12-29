@@ -35,6 +35,7 @@
             ImportScript = new ToolStripMenuItem();
             OpenScriptFolder = new ToolStripMenuItem();
             ControlPanel = new Panel();
+            RefreshScripts = new Button();
             NewScript = new Button();
             MainPanel = new Panel();
             menuStrip1.SuspendLayout();
@@ -85,12 +86,23 @@
             // 
             // ControlPanel
             // 
+            ControlPanel.Controls.Add(RefreshScripts);
             ControlPanel.Controls.Add(NewScript);
             ControlPanel.Dock = DockStyle.Top;
             ControlPanel.Location = new Point(0, 28);
             ControlPanel.Name = "ControlPanel";
             ControlPanel.Size = new Size(1035, 44);
             ControlPanel.TabIndex = 1;
+            // 
+            // RefreshScripts
+            // 
+            RefreshScripts.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            RefreshScripts.Location = new Point(919, 9);
+            RefreshScripts.Name = "RefreshScripts";
+            RefreshScripts.Size = new Size(94, 29);
+            RefreshScripts.TabIndex = 1;
+            RefreshScripts.Text = "Refresh";
+            RefreshScripts.UseVisualStyleBackColor = true;
             // 
             // NewScript
             // 
@@ -138,5 +150,6 @@
         private ToolStripMenuItem importToolStripMenuItem;
         private ToolStripMenuItem ImportScript;
         private ToolStripMenuItem OpenScriptFolder;
+        private Button RefreshScripts;
     }
 }

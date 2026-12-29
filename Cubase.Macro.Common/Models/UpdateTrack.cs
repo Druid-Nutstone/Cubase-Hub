@@ -6,6 +6,8 @@
 
         public int Value { get; set; }
 
+        public double ValueDouble { get; set; }
+
         public TrackUpdateValueType TrackValueType { get; set; }
     }
 
@@ -15,6 +17,9 @@
         Solo = 1,
         Mute = 2,
         Selected = 3,
+        Volume = 4,
+        ReadAutomation = 5,
+        WriteAutomation = 6,
         Unknown = 99
     }
 }

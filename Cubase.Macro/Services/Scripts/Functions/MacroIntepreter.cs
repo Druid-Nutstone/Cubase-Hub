@@ -4,6 +4,8 @@ using Microsoft.Extensions.Logging;
 using System.Collections;
 using System.Globalization;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Cubase.Macro.Services.Scripts.Functions
 {
@@ -310,6 +312,30 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
                 scriptObject.SetProperty(memberName, value);
                 Log($"Set {scriptObject.ClassName}.{memberName} = {value ?? "<null>"}");
+                return;
+            }
+
+            // Support System.Text.Json JsonObject.
+            if (target is JsonObject jsonObject)
+            {
+                JsonNode? jsonValue;
+
+                if (value is JsonNode existingNode)
+                {
+                    // JsonNode instances cannot have multiple parents.
+                    jsonValue = existingNode.Parent != null
+                        ? existingNode.DeepClone()
+                        : existingNode;
+                }
+                else
+                {
+                    jsonValue = JsonSerializer.SerializeToNode(value);
+                }
+
+                jsonObject[memberName] = jsonValue;
+
+                Log($"JSON member assigned: {memberName} = {value ?? "<null>"}");
+
                 return;
             }
 
@@ -1211,6 +1237,26 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 return null;
             }
 
+            // Support System.Text.Json JsonObject.
+            if (target is JsonObject jsonObject)
+            {
+                if (jsonObject.TryGetPropertyValue(
+                    expression.MemberName,
+                    out JsonNode? jsonValue))
+                {
+                    object? value = UnwrapJsonValue(jsonValue);
+
+                    Log($"JSON member access: {expression.MemberName} = {value ?? "<null>"}");
+
+                    return value;
+                }
+
+                OnError(
+                    $"JSON object does not contain property '{expression.MemberName}'.");
+
+                return null;
+            }
+
             // Support dictionaries.
             if (target is IDictionary dictionary)
             {
@@ -1262,6 +1308,34 @@ namespace Cubase.Macro.Services.Scripts.Functions
         // ==========================================
         // BINARY EXPRESSIONS
         // ==========================================
+
+        private object? UnwrapJsonValue(JsonNode? node)
+        {
+            if (node == null)
+                return null;
+
+            if (node is JsonObject || node is JsonArray)
+                return node;
+
+            JsonValue value = node.AsValue();
+
+            if (value.TryGetValue<string>(out var text))
+                return text;
+
+            if (value.TryGetValue<bool>(out var boolean))
+                return boolean;
+
+            if (value.TryGetValue<long>(out var integer))
+                return integer;
+
+            if (value.TryGetValue<double>(out var number))
+                return number;
+
+            if (value.TryGetValue<decimal>(out var decimalNumber))
+                return decimalNumber;
+
+            return node.ToJsonString();
+        }
 
         private object? ProcessBinaryExpression(BinaryExpression binaryExpression)
         {

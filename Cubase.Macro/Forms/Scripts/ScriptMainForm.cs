@@ -31,11 +31,17 @@ namespace Cubase.Macro.Forms.Scripts
             this.OpenScript.Click += OpenScript_Click;
             this.ImportScript.Click += ImportScript_Click;
             this.OpenScriptFolder.Click += OpenScriptFolder_Click;
+            this.RefreshScripts.Click += RefreshScripts_Click;
             this.scriptIndex = new ScriptIndexControl(this.serviceProvider);
             this.MainPanel.Controls.Clear();
             this.MainPanel.Controls.Add(this.scriptIndex);
             this.scriptIndex.Initialise();
 
+        }
+
+        private void RefreshScripts_Click(object? sender, EventArgs e)
+        {
+            this.scriptIndex.Initialise();
         }
 
         private void OpenScriptFolder_Click(object? sender, EventArgs e)

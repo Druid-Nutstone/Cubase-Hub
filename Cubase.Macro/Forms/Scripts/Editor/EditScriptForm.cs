@@ -91,6 +91,13 @@ namespace Cubase.Macro.Forms.Scripts
             }
         }
 
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            var functionalPanelWidth = this.Width / 4;
+            this.FunctionPanel.Width = functionalPanelWidth;
+        }
+
         private void LoadScript(string scriptText)
         {
             this.SuspendLayout();

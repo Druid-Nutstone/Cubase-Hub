@@ -28,6 +28,7 @@ using Cubase.Macro.Services.Plugins;
 using Cubase.Macro.Services.Scripts.Functions;
 using Cubase.Macro.Services.Scripts.MainService;
 using Cubase.Macro.Services.Scripts.Parameters;
+using Cubase.Macro.Services.Scripts.Project;
 using Cubase.Macro.Services.SysEx;
 using Cubase.Macro.Services.Window;
 using Cubase.Macro.Services.WindowsServices;
@@ -61,6 +62,7 @@ namespace Cubase.Macro.Registration
                         .AddTransient<IScriptService, ScriptService>()
                         .AddTransient<IScriptFunctionService, ScriptFunctionService>()
                         .AddTransient<IScriptLoader, ScriptLoader>()
+                        .AddTransient<IScriptProjectService, ScriptProjectService>()
                         .AddTransient<IMacroContextService, MacroContextService>()
                         .AddTransient<IMacroIntepreter, MacroIntepreter>()
                         .AddSingleton<IScriptParameterService, ScriptParameterService>()

@@ -2,10 +2,14 @@
 using Cubase.Macro.Models;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.Scripts.Parameters;
+using Cubase.Macro.Services.Scripts.Project;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Cubase.Macro.Services.Scripts.Functions
 {
@@ -27,6 +31,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private readonly IScriptParameterService scriptParameterService;
 
+        private readonly IScriptProjectService scriptProjectService;
+
         private readonly ILogger<ScriptFunctionService> logger;
 
         private CubaseKeyCommandCollection midiCommands;
@@ -43,20 +49,20 @@ namespace Cubase.Macro.Services.Scripts.Functions
                                      ILogger<ScriptFunctionService> logger,
                                      IScriptLoader scriptLoader,
                                      IScriptParameterService scriptParameterService,
+                                     IScriptProjectService scriptProjectService,
                                      IServiceProvider serviceProvider)
         {
             this.logger = logger;
             this.functions = new Dictionary<string, Func<FunctionCallExpression, LexVariable?, object>>()
             {
                 {"SetDelay", this.SetDelay  },
-                {"RecordEnableByName",  this.RecordEnableByName},
-                {"RecordDisableByName",  this.RecordDisableByName},
-                {"MuteEnableByName",  this.MuteEnableByName},
-                {"MuteDisableByName",  this.MuteDisableByName},
-                {"SoloEnableByName",  this.SoloEnableByName},
-                {"SoloDisableByName",  this.SoloDisableByName},
-                {"SelectEnableByName", this.SelectEnableByName },
-                {"SelectDisableByName", this.SelectDisableByName },
+                {"SetMuteByName", this.SetMuteByName },
+                {"SetRecordByName",  this.SetRecordByName},
+                {"SetSoloByName",  this.SetSoloByName},
+                {"SetSelectedByName",  this.SetSelectedByName},
+                {"SetReadAutomationByName",  this.SetAutomationReadByName},
+                {"SetWriteAutomationByName",  this.SetAutomationWriteByName},
+                {"SetTrackVolumeByName", this.SetTrackVolumeByName },
                 {"SetSelected", this.SetSelected },
                 {"SetTransport", this.SetTransport },
                 {"GetLocation", this.GetLocation },
@@ -73,12 +79,15 @@ namespace Cubase.Macro.Services.Scripts.Functions
                 {"SetParameter", this.SetParameter },
                 {"GetParameter", this.GetParameter },
                 {"Log", this.Logging },
-                {"Error", this.ErrorProcessing }
+                {"Error", this.ErrorProcessing },
+                {"SaveToFile", this.SaveToFile },
+                {"LoadFromFile", this.LoadFromFile }
             };
             this.serviceProvider = serviceProvider;
             this.midiService = midiService;
             this.scriptLoader = scriptLoader;
             this.scriptParameterService = scriptParameterService;
+            this.scriptProjectService = scriptProjectService;
         }
 
         public CubaseScriptCommandCollection GetScriptCommandsInfo()
@@ -162,60 +171,104 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return false;
         }
 
-        [CubaseScriptMethod("RecordEnableByName", "Enable Record on Specified Tracks", "var boolResult = RecordEnableByName(\"Track1\",\"Track2\")")]
-        private object RecordEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        [CubaseScriptMethod("SetMuteByName", "Enable/Disable Mute on The Specified Track", "var boolResult = SetMuteByName(\"Track1\",true)")]
+        private object SetMuteByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
-            AddLog("Enable record", "RecordEnableByName");
-            return EnableDisableTrackValueTypesByName(functionCall, 1, TrackUpdateValueType.Record, variable);
+            return SetTrackStateTypesByName(functionCall, TrackUpdateValueType.Mute, variable);
         }
 
-        [CubaseScriptMethod("RecordDisableByName", "Disable Record on Specified Tracks", "var boolResult = RecordDisableByName(\"Track1\",\"Track2\")")]
-
-        private object RecordDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        [CubaseScriptMethod("SetSelectedByName", "Select/Deselect The Specified Track", "var boolResult = SetSelectByName(\"Track1\",true)")]
+        private object SetSelectedByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
-            return EnableDisableTrackValueTypesByName(functionCall, 0, TrackUpdateValueType.Record, variable);
+            return SetTrackStateTypesByName(functionCall, TrackUpdateValueType.Selected, variable);
         }
 
-        [CubaseScriptMethod("MuteEnableByName", "Enable Mute on Specified Tracks", "var boolResult = MuteEnableByName(\"Track1\",\"Track2\")")]
-        private object MuteEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        [CubaseScriptMethod("SetRecordByName", "Enable/Disable Record on The Specified Track", "var boolResult = SetRecordByName(\"Track1\",true)")]
+        private object SetRecordByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
-            return EnableDisableTrackValueTypesByName(functionCall, 1, TrackUpdateValueType.Mute, variable);
+            return SetTrackStateTypesByName(functionCall, TrackUpdateValueType.Record, variable);
         }
 
-        [CubaseScriptMethod("MuteDisableByName", "Disable Mute on Specified Tracks", "var boolResult = MuteDisableByName(\"Track1\",\"Track2\")")]
-
-        private object MuteDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        [CubaseScriptMethod("SetSoloByName", "Enable/Disable Solo on The Specified Track", "var boolResult = SetSoloByName(\"Track1\",true)")]
+        private object SetSoloByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
-            return EnableDisableTrackValueTypesByName(functionCall, 0, TrackUpdateValueType.Mute, variable);
+            return SetTrackStateTypesByName(functionCall, TrackUpdateValueType.Solo, variable);
         }
 
-        [CubaseScriptMethod("SoloEnableByName", "Enable Mute on Specified Tracks", "var boolResult = SoloEnableByName(\"Track1\",\"Track2\")")]
-
-        private object SoloEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        [CubaseScriptMethod("SetAutomationReadByName", "Enable/Disable Read automation on The Specified Track", "var boolResult = SetAutomationReadByName(\"Track1\",true)")]
+        private object SetAutomationReadByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
-            return EnableDisableTrackValueTypesByName(functionCall, 1, TrackUpdateValueType.Solo, variable);
+            return SetTrackStateTypesByName(functionCall, TrackUpdateValueType.ReadAutomation, variable);
         }
 
-        [CubaseScriptMethod("SoloDisableByName", "Disable Mute on Specified Tracks", "var boolResult = SoloDisableByName(\"Track1\",\"Track2\")")]
-
-        private object SoloDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        [CubaseScriptMethod("SetAutomationWriteByName", "Enable/Disable Write automation on The Specified Track", "var boolResult = SetAutomationWriteByName(\"Track1\",true)")]
+        private object SetAutomationWriteByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
-            return EnableDisableTrackValueTypesByName(functionCall, 0, TrackUpdateValueType.Solo, variable);
+            return SetTrackStateTypesByName(functionCall, TrackUpdateValueType.ReadAutomation, variable);
         }
 
-        [CubaseScriptMethod("SelectEnableByName", "Select a SINGLE track - Can Only Select one", "var boolResult = SelectEnableByName(\"Track1\")")]
 
-        private object SelectEnableByName(FunctionCallExpression functionCall, LexVariable? variable)
+        [CubaseScriptMethod("SetTrackVolumeByName", "Sets the volume of a track by name", "var boolResult = SetTrackVolumeByName(\"Track1\",value")]
+
+        private object SetTrackVolumeByName(FunctionCallExpression functionCall, LexVariable? variable)
         {
-            return EnableDisableTrackValueTypesByName(functionCall, 1, TrackUpdateValueType.Selected, variable, false);
+            if (functionCall.Arguments.Count < 2)
+            {
+                OnError("SetTrackVolumeByName requires two parameters. The track name and new volume value");
+                SetVariableToTrueOrFalse(variable, false);
+                return false;
+            }
+            var trackName = this.GetFunctionArgumentAsString(functionCall, 0);
+            var trackVolumeObj = this.GetFunctionArgumentAsObject(functionCall, 1);
+
+            if (trackVolumeObj != null)
+            {
+
+                if (!double.TryParse(trackVolumeObj.ToString(), out var trackVolume))
+                {
+                    OnError($"The value of the volume {trackVolumeObj.ToString()} for track {trackName} is invalid");
+                    SetVariableToTrueOrFalse(variable, false);
+                    return false;
+                }
+                var track = this.midiService.TrackCollection.GetTrackByName(trackName);
+
+                if (track == null)
+                {
+                    OnError($"Track {trackName} does not exist");
+                    SetVariableToTrueOrFalse(variable, false);
+                    return false;
+                }
+
+                this.midiService.SendSysExMessage<UpdateTrack>(Models.MidiCommand.UpdateTrack,
+                    new UpdateTrack()
+                    {
+                        Id = track.Id,
+                        ValueDouble = trackVolume,
+                        TrackValueType = TrackUpdateValueType.Volume
+                    });
+                WaitUntil(() =>
+                {
+                    var checkTrack = this.midiService.TrackCollection.GetTrackById(track.Id);
+                    if (checkTrack == null)
+                    {
+                        OnError("Track no longer exists");
+                        SetVariableToTrueOrFalse(variable, false);
+                        return true;
+                    }
+                    else
+                    {
+                        return checkTrack.Volume.Equals(trackVolume);
+                    }
+                }, TimeSpan.FromSeconds(5));
+            }
+            else
+            {
+                OnError("Supplied track volume is not a double");
+                return false;
+            }
+            return true;
         }
 
-        [CubaseScriptMethod("SelectDisableByName", "DeSelect one or more tracks", "var boolResult = SelectDisableByName(\"Track1\",\"Track2\") \\\\ OR use \"*\" to deselect all selected tracks")]
-
-        private object SelectDisableByName(FunctionCallExpression functionCall, LexVariable? variable)
-        {
-            return EnableDisableTrackValueTypesByName(functionCall, 0, TrackUpdateValueType.Selected, variable, false);
-        }
 
         [CubaseScriptMethod("SetParameter", "Sets global parameters. either name/value pairs or existing script variables", "SetParameter(variable) or SetParameter(name, value)")]
         private object SetParameter(FunctionCallExpression functionCall, LexVariable? variable)
@@ -689,6 +742,184 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return true;
         }
 
+        [CubaseScriptMethod("LoadFromFile", "Loads an object from a json file. if the second parameter (type) is specified it is a .net class", "LoadFromFile(\"fileName\", type")]
+        public object LoadFromFile(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            if (functionCall.Arguments.Count < 1)
+            {
+                OnError("LoadFromFile takes 2 parameters - the filename to load and the type to deserialise IF it is a .net class");
+                return null;
+            }
+
+            var loadFileName = this.GetFunctionArgumentAsString(functionCall, 0);
+
+            loadFileName = Path.HasExtension(loadFileName) ? loadFileName : $"{loadFileName.Trim()}.json";
+            if (!Path.IsPathFullyQualified(loadFileName))
+            {
+                var currentProjectDataPath = this.scriptProjectService.GetCubaseProjectScriptDataPath();
+                if (string.IsNullOrEmpty(currentProjectDataPath))
+                {
+                    currentProjectDataPath = this.scriptProjectService.GetScriptDataPath();
+                    if (string.IsNullOrEmpty(currentProjectDataPath))
+                    {
+                        OnError("Cannot save the object to either the project script data path OR the script data path");
+                    }
+                }
+                loadFileName = Path.Combine(currentProjectDataPath, loadFileName);
+            }
+            try
+            {
+                object result = null;
+                var asJsonText = File.ReadAllText(loadFileName);
+                if (functionCall.Arguments.Count == 1)
+                {
+                    result = GetJsonObject(asJsonText);
+                }
+                else
+                {
+                    result = GetDotNetObject(asJsonText);
+                }
+                variable?.Value = result;
+                variable?.ValueType = result?.GetType().ToString();
+                return result;
+            }
+            catch (Exception ex)
+            {
+                OnError($"Could not load {loadFileName} {ex.Message}");
+                return null;
+            }
+
+            object? GetJsonObject(string asJsonText)
+            {
+                return ConvertFromJson(JsonNode.Parse(asJsonText));
+            }
+
+            object? GetDotNetObject(string asJsonText)
+            {
+                if (functionCall.Arguments.Count == 2)
+                {
+                    var targetType = this.GetFunctionArgumentAsObject(functionCall, 1);
+                    if (targetType != null)
+                    {
+                        return JsonSerializer.Deserialize(asJsonText, targetType.GetType());
+                    }
+                }
+                throw new Exception("Invalid number of parameters passed to LoadFromFile");
+            }
+        }
+
+        private object? ConvertFromJson(JsonNode? node)
+        {
+            if (node == null)
+                return null;
+
+            if (node is JsonArray array)
+            {
+                var result = new ScriptList();
+
+                foreach (var item in array)
+                    result.Add(ConvertFromJson(item));
+
+                return result;
+            }
+
+            if (node is JsonObject jsonObject)
+            {
+                // Is this a serialised ScriptObject?
+                if (jsonObject.ContainsKey("ClassName") &&
+                    jsonObject.ContainsKey("Properties"))
+                {
+                    var className = jsonObject["ClassName"]?.GetValue<string>();
+
+                    var scriptObject = new ScriptObject(className!);
+
+                    var properties = jsonObject["Properties"]?.AsObject();
+
+                    if (properties != null)
+                    {
+                        foreach (var property in properties)
+                        {
+                            scriptObject.Properties[property.Key] =
+                                ConvertFromJson(property.Value);
+                        }
+                    }
+
+                    return scriptObject;
+                }
+
+                // Ordinary JSON object
+                var dictionary = new Dictionary<string, object?>(
+                    StringComparer.OrdinalIgnoreCase);
+
+                foreach (var property in jsonObject)
+                {
+                    dictionary[property.Key] =
+                        ConvertFromJson(property.Value);
+                }
+
+                return dictionary;
+            }
+
+            if (node is JsonValue value)
+            {
+                if (value.TryGetValue<string>(out var text))
+                    return text;
+
+                if (value.TryGetValue<bool>(out var boolean))
+                    return boolean;
+
+                if (value.TryGetValue<long>(out var integer))
+                    return integer;
+
+                if (value.TryGetValue<double>(out var number))
+                    return number;
+            }
+
+            return node.ToJsonString();
+        }
+
+        [CubaseScriptMethod("SaveToFile", "Saves an object to a json file", "SaveToFile(obj,\"fileName\"")]
+        public object SaveToFile(FunctionCallExpression functionCall, LexVariable? variable)
+        {
+            var saveObj = this.GetFunctionArgumentAsObject(functionCall, 0);
+            if (saveObj != null)
+            {
+                var saveFileName = this.GetFunctionArgumentAsString(functionCall, 1);
+                if (saveFileName != null)
+                {
+                    saveFileName = Path.HasExtension(saveFileName) ? saveFileName : $"{saveFileName.Trim()}.json";
+
+                    if (!Path.IsPathFullyQualified(saveFileName))
+                    {
+                        var currentProjectDataPath = this.scriptProjectService.GetCubaseProjectScriptDataPath();
+                        if (string.IsNullOrEmpty(currentProjectDataPath))
+                        {
+                            currentProjectDataPath = this.scriptProjectService.GetScriptDataPath();
+                            if (string.IsNullOrEmpty(currentProjectDataPath))
+                            {
+                                OnError("Cannot save the object to either the project script data path OR the script data path");
+                            }
+                        }
+                        saveFileName = Path.Combine(currentProjectDataPath, saveFileName);
+                    }
+                    try
+                    {
+                        var objAsJson = JsonSerializer.Serialize(saveObj, new JsonSerializerOptions() { WriteIndented = true });
+                        File.WriteAllText(saveFileName, objAsJson);
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        OnError($"Could not save {saveFileName} {ex.Message}");
+                        return false;
+                    }
+                }
+            }
+            this.OnError($"Either the object or filename are incorrect");
+            SetVariableToTrueOrFalse(variable, false);
+            return false;
+        }
+
         private void LogScript(string msg)
         {
             if (this.scriptLog != null)
@@ -708,44 +939,44 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
         }
 
-        private bool EnableDisableTrackValueTypesByName(FunctionCallExpression functionCall, int value, TrackUpdateValueType valueType, LexVariable? variable, bool checkForUpdate = true)
+        private bool SetTrackStateTypesByName(FunctionCallExpression functionCall, TrackUpdateValueType valueType, LexVariable? variable)
         {
-            var tracks = GetTracksByNameAndErrorIfNoMatch(functionCall);
-            if (tracks == null)
+            if (functionCall.Arguments.Count != 2)
             {
-                this.SetVariableToTrueOrFalse(variable, false);
-                return false;
+                OnError($"{valueType.ToString()} requires two parameters. Track name and state (true,false)");
+                return this.SetVariableToTrueOrFalse(variable, false);
             }
 
-            foreach (var track in tracks)
+            var trackName = GetFunctionArgumentAsString(functionCall, 0);
+            var trackState = GetFunctionArgumentAsObject(functionCall, 1);
+            if (bool.TryParse(trackState.ToString(), out bool trueFalse))
             {
-                try
+                var currentTrack = this.midiService.TrackCollection.GetTrackByName(trackName);
+                if (currentTrack == null)
                 {
-                    var state = this.UpdateTrack(valueType, track.Id, value, checkForUpdate);
-                    if (!state)
-                    {
-                        this.SetVariableToTrueOrFalse(variable, false);
-                        return false;
-                    }
+                    OnError($"track {trackName} does not exist in cubase");
+                    return this.SetVariableToTrueOrFalse(variable, false);
                 }
-                catch (Exception ex)
-                {
-                    this.OnError.Invoke(ex.Message);
-                    this.SetVariableToTrueOrFalse(variable, false);
-                    return false;
-                }
+                var state = this.UpdateTrack(valueType, currentTrack.Id, trueFalse ? 1 : 0, true);
+                return this.SetVariableToTrueOrFalse(variable, state);
             }
-            this.SetVariableToTrueOrFalse(variable, true);
-            return true;
+            else
+            {
+                OnError($"{valueType.ToString()} is not true/false");
+                return this.SetVariableToTrueOrFalse(variable, false);
+            }
+
+
         }
 
-        private void SetVariableToTrueOrFalse(LexVariable? variable, bool trueOrFalse)
+        private bool SetVariableToTrueOrFalse(LexVariable? variable, bool trueOrFalse)
         {
             if (variable != null)
             {
                 variable.Value = trueOrFalse;
                 variable.ValueType = typeof(bool).ToString();
             }
+            return trueOrFalse;
         }
 
         private bool UpdateTrack(TrackUpdateValueType valueType, string id, int value, bool checkForUpdate = false)
@@ -777,6 +1008,10 @@ namespace Cubase.Macro.Services.Scripts.Functions
                                 return track.Solo == asBoolValue;
                             case TrackUpdateValueType.Selected:
                                 return track.Selected == asBoolValue;
+                            case TrackUpdateValueType.ReadAutomation:
+                                return track.ReadAutomation == asBoolValue;
+                            case TrackUpdateValueType.WriteAutomation:
+                                return track.WriteAutomation == asBoolValue;
                             default:
                                 return false;
                         }
@@ -833,31 +1068,47 @@ namespace Cubase.Macro.Services.Scripts.Functions
             return task.GetAwaiter().GetResult();
         }
 
-        private List<Track>? GetTracksByNameAndErrorIfNoMatch(FunctionCallExpression functionCallExpression)
+        private string? GetFunctionArgumentAsString(FunctionCallExpression functionCallExpression, int index)
         {
-            var trackNames = this.GetFunctionArgumentsAsString(functionCallExpression);
-            if (trackNames.Count == 1 && trackNames.First() == "*")
+            if (functionCallExpression?.Arguments == null)
             {
-                trackNames = this.midiService.TrackCollection.GetSelectedTracks().Select(x => x.Name).ToList();
-            }
-            var tracks = this.midiService.TrackCollection.GetTracksByName(trackNames);
-
-            var foundNames = new HashSet<string>(
-                tracks.Where(t => t.Name != null).Select(t => t.Name),
-                StringComparer.OrdinalIgnoreCase);
-
-            var missingNames = trackNames
-                .Where(name => !string.IsNullOrEmpty(name) && !foundNames.Contains(name))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            if (missingNames.Count > 0)
-            {
-                this.OnError?.Invoke($"The following tracks do NOT exist in the current project. {string.Join(", ", missingNames)}");
                 return null;
             }
 
-            return tracks;
+            var expression = functionCallExpression.Arguments[index];
+
+            if (expression is LiteralExpression varLit)
+            {
+                return (varLit.Value?.ToString() ?? null);
+            }
+            if (expression is VariableExpression varVariable)
+            {
+                var lexVar = this.AllVariables.GetVariableByName(varVariable.Name);
+                return (lexVar.Value?.ToString() ?? null);
+            }
+            return null;
+        }
+
+        private object? GetFunctionArgumentAsObject(FunctionCallExpression functionCallExpression, int index)
+        {
+            if (functionCallExpression?.Arguments == null)
+            {
+                return null;
+            }
+
+            var expression = functionCallExpression.Arguments[index];
+
+            if (expression is VariableExpression varVariable)
+            {
+                var lexVar = this.AllVariables.GetVariableByName(varVariable.Name);
+                return lexVar?.Value;
+            }
+            if (expression is LiteralExpression varVariableLit)
+            {
+
+                return varVariableLit.Value;
+            }
+            return null;
         }
 
         private List<string> GetFunctionArgumentsAsString(FunctionCallExpression functionCallExpression)

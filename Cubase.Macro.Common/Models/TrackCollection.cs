@@ -38,6 +38,11 @@
             return this.Where(x => x.Selected).ToList();
         }
 
+        public Track? GetTrackByName(string name)
+        {
+            return this.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        }
+
         public List<Track> GetTracksByName(List<string> names)
         {
             if (names == null || names.Count == 0)
@@ -70,6 +75,10 @@
         public bool RecordEnable { get; set; }
 
         public bool Selected { get; set; }
+
+        public bool ReadAutomation { get; set; }
+
+        public bool WriteAutomation { get; set; }
 
         public double Volume { get; set; }
 

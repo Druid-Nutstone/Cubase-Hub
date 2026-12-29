@@ -21,6 +21,8 @@
 
         public const string Script = nameof(Script);
 
+        public const string Data = nameof(Data);
+
         public static string UserAppDataFolderPath =
             System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
