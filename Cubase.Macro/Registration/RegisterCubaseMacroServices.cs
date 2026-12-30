@@ -30,6 +30,7 @@ using Cubase.Macro.Services.Scripts.MainService;
 using Cubase.Macro.Services.Scripts.Parameters;
 using Cubase.Macro.Services.Scripts.Project;
 using Cubase.Macro.Services.SysEx;
+using Cubase.Macro.Services.Tracks;
 using Cubase.Macro.Services.Window;
 using Cubase.Macro.Services.WindowsServices;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,11 +50,13 @@ namespace Cubase.Macro.Registration
                         .AddSingleton<IMidiService, MidiService>()
                         .AddSingleton<IPLuginManagerService, PluginManagerService>()
                         .AddSingleton<IPluginService, PluginService>()
+                        .AddTransient<ICubasePluginService, CubasePluginService>()
                         .AddSingleton<IScrollerService, ScrollerService>()
                         .AddSingleton<CubaseMacroWebSocketClient>()
                         .AddSingleton<IConditionalMacroFunction, TransportMacroFunction>()
                         .AddSingleton<IConditionalMacroService, ConditionalMacroService>()
                         .AddSingleton<ISysExService, SysExService>()
+                        .AddSingleton<ICubaseTrackService, CubaseTrackService>()
                         .AddSingleton<IWindowsControllerService, WindowsControllerService>()
                         .AddScoped<SettingsMainControl>()
                         .AddScoped<SettingsForm>()

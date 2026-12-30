@@ -44,6 +44,8 @@
 
         public static string ScriptFolder = Path.Combine(UserAppDataFolderPath, "Scripts");
 
+        public static string CubasePluginFolder = Path.Combine(UserAppDataFolderPath, "CubasePlugins");
+
         public static string NutstoneLyricBaseDirectory = "\\\\192.168.1.100\\Utilities\\Files\\Downloads\\Lyrics";
 
         public static string NutstoneSetListBaseDirectory = "\\\\192.168.1.100\\Utilities\\Files\\Downloads\\Lyrics\\SetList";

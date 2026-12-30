@@ -356,7 +356,7 @@ namespace Cubase.Macro.Services.Plugins
 
         public void ProcessPluginRequest(ChatResult pluginRequest)
         {
-            SendProgressMessage("Running Cubase plugin intergeation commands");
+            SendProgressMessage("Running Cubase plugin integration commands");
 
             CubasePluginSlotCollection pluginSlots;
 
@@ -385,7 +385,7 @@ namespace Cubase.Macro.Services.Plugins
                 // get the cubase plugin name 
                 var cubaseName = this.pluginService.GetCubasePluginName(plugin.PluginName);
                 var pluginExists = pluginSlots.GetPluginByName(cubaseName);
-                SendProgressMessage($"updating or insertinfg {cubaseName}");
+                SendProgressMessage($"updating or inserting {cubaseName}");
                 if (pluginExists == null) // new plugin 
                 {
                     this.InsertPluginIntoCurrentTrack(

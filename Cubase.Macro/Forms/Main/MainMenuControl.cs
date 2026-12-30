@@ -219,6 +219,11 @@ namespace Cubase.Macro.Forms.Main
                 this.mainForm.OpenSettings();
                 return isActive;
             });
+            actionCollection.AddToggleButton("Plugins", "🎛️", (isActive) =>
+            {
+                this.mainForm.OpenPlugins();
+                return isActive;
+            });
             actionCollection.AddToggleButton("Cubase Scripts", "📜", (isActive) =>
             {
                 this.mainForm.OpenScripts();

@@ -1,4 +1,5 @@
 ﻿using Cubase.Macro.Common.Models;
+using Cubase.Macro.Models;
 using Nutstone.AI.Assistant.Forms.Cubase;
 using Nutstone.AI.Assistant.LocalModels.PluginOutputDefinitions;
 using Nutstone.AI.Assistant.Models;
@@ -31,6 +32,38 @@ namespace Cubase.Macro.Tests.MidiTests
         public void TearDown()
         {
             this.midiService.Dispose();
+        }
+
+        [TestMethod]
+        public void Get_Plugins_From_Cubase()
+        {
+            var cubasePluginOptions = new CubasePluginOptions()
+            {
+                PluginSetName = "The first Plugin Set",
+                TrackName = "TestCubasePlugins"
+            };
+
+            var pluginSlots = new CubasePluginSlotCollection
+            {
+                new CubasePluginSlot() { PluginName = "compressor" },
+                new CubasePluginSlot() { PluginName = "frequency" }
+            };
+
+            var index = CubasePluginIndexCollection.Load();
+
+            var pluginSet = index.CreatePluginSet(cubasePluginOptions.PluginSetName);
+
+            foreach (var pluginSlot in pluginSlots)
+            {
+                var pluginCollection = new CubasePluginParameterCollection()
+                {
+                    new CubasePluginParameter() { Name = "Param1", DisplayValue = "Knob"},
+                    new CubasePluginParameter() { Name = "Param2", DisplayValue = "Knob2"}
+                };
+                pluginSet.AddPlugin(pluginSlot.PluginName, pluginCollection);
+            }
+
+            // var state = this.cubasePluginService.SavePluginSet(cubasePluginOptions, (err) => { }, (prog) => { });
         }
 
         [TestMethod]

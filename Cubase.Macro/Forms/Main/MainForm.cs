@@ -6,6 +6,7 @@ using Cubase.Macro.Common.Models;
 using Cubase.Macro.Forms;
 using Cubase.Macro.Forms.AudioCapture;
 using Cubase.Macro.Forms.Configuration;
+using Cubase.Macro.Forms.CubasePlugins;
 using Cubase.Macro.Forms.Cues;
 using Cubase.Macro.Forms.Lyrics;
 using Cubase.Macro.Forms.Main.Buttons;
@@ -500,6 +501,15 @@ namespace Cubase.Macro
             settingsForm.Location = new Point(windowPos.X, windowPos.Y);
             settingsForm.StartPosition = FormStartPosition.Manual;
             settingsForm.ShowDialog();
+        }
+
+        public void OpenPlugins()
+        {
+            var pluginForm = new CubasePluginForm(this.serviceProvider);
+            var windowPos = this.PositionFormNextToMainForm();
+            pluginForm.Location = new Point(windowPos.X, windowPos.Y);
+            pluginForm.StartPosition = FormStartPosition.Manual;
+            pluginForm.Show();
         }
 
         public void CaptureAudio()

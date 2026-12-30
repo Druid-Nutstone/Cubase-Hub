@@ -30,5 +30,7 @@ namespace Cubase.Macro.Services.Plugins
         void ProcessPluginRequest(ChatResult pluginRequest);
 
 
+
+
     }
 }

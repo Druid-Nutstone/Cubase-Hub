@@ -3,6 +3,7 @@ using Cubase.Macro.Models;
 using Cubase.Macro.Services.Midi;
 using Cubase.Macro.Services.Scripts.Parameters;
 using Cubase.Macro.Services.Scripts.Project;
+using Cubase.Macro.Services.Tracks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
@@ -35,6 +36,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
 
         private readonly ILogger<ScriptFunctionService> logger;
 
+        private readonly ICubaseTrackService trackService;
+
         private CubaseKeyCommandCollection midiCommands;
 
         private LexVariableCollection AllVariables;
@@ -50,9 +53,11 @@ namespace Cubase.Macro.Services.Scripts.Functions
                                      IScriptLoader scriptLoader,
                                      IScriptParameterService scriptParameterService,
                                      IScriptProjectService scriptProjectService,
+                                     ICubaseTrackService trackService,
                                      IServiceProvider serviceProvider)
         {
             this.logger = logger;
+            this.trackService = trackService;
             this.functions = new Dictionary<string, Func<FunctionCallExpression, LexVariable?, object>>()
             {
                 {"SetDelay", this.SetDelay  },
@@ -239,27 +244,8 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     return false;
                 }
 
-                this.midiService.SendSysExMessage<UpdateTrack>(Models.MidiCommand.UpdateTrack,
-                    new UpdateTrack()
-                    {
-                        Id = track.Id,
-                        ValueDouble = trackVolume,
-                        TrackValueType = TrackUpdateValueType.Volume
-                    });
-                WaitUntil(() =>
-                {
-                    var checkTrack = this.midiService.TrackCollection.GetTrackById(track.Id);
-                    if (checkTrack == null)
-                    {
-                        OnError("Track no longer exists");
-                        SetVariableToTrueOrFalse(variable, false);
-                        return true;
-                    }
-                    else
-                    {
-                        return checkTrack.Volume.Equals(trackVolume);
-                    }
-                }, TimeSpan.FromSeconds(5));
+                var result = this.trackService.SetTrackValue(TrackUpdateValueType.Volume, track.Id, null, trackVolume, true);
+                return SetVariableToTrueOrFalse(variable, result);
             }
             else
             {
@@ -498,7 +484,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     // if it's already set - leave it 
                     if (track.GetTrackValueFromTrackValueType(trackActionType) != trackValueType)
                     {
-                        var state = UpdateTrack(trackActionType, track.Id, trackValueType, true);
+                        var state = this.trackService.SetTrackValue(trackActionType, track.Id, trackValueType == 0 ? false : true, null, true);
                         if (!state)
                         {
                             SetVariableToTrueOrFalse(variable, false);
@@ -957,7 +943,7 @@ namespace Cubase.Macro.Services.Scripts.Functions
                     OnError($"track {trackName} does not exist in cubase");
                     return this.SetVariableToTrueOrFalse(variable, false);
                 }
-                var state = this.UpdateTrack(valueType, currentTrack.Id, trueFalse ? 1 : 0, true);
+                var state = this.trackService.SetTrackValue(valueType, currentTrack.Id, trueFalse, null, true);
                 return this.SetVariableToTrueOrFalse(variable, state);
             }
             else
@@ -978,56 +964,6 @@ namespace Cubase.Macro.Services.Scripts.Functions
             }
             return trueOrFalse;
         }
-
-        private bool UpdateTrack(TrackUpdateValueType valueType, string id, int value, bool checkForUpdate = false)
-        {
-
-            var asBoolValue = value == 0 ? false : true;
-
-            this.midiService.SendSysExMessage<UpdateTrack>(Models.MidiCommand.UpdateTrack,
-            new UpdateTrack()
-            {
-                Id = id,
-                Value = value,
-                TrackValueType = valueType
-            });
-            if (checkForUpdate)
-            {
-                return this.WaitUntil(() =>
-                {
-                    var track = this.midiService.TrackCollection.GetTrackById(id);
-                    if (track != null)
-                    {
-                        switch (valueType)
-                        {
-                            case TrackUpdateValueType.Record:
-                                return track.RecordEnable == asBoolValue;
-                            case TrackUpdateValueType.Mute:
-                                return track.Mute == asBoolValue;
-                            case TrackUpdateValueType.Solo:
-                                return track.Solo == asBoolValue;
-                            case TrackUpdateValueType.Selected:
-                                return track.Selected == asBoolValue;
-                            case TrackUpdateValueType.ReadAutomation:
-                                return track.ReadAutomation == asBoolValue;
-                            case TrackUpdateValueType.WriteAutomation:
-                                return track.WriteAutomation == asBoolValue;
-                            default:
-                                return false;
-                        }
-                    }
-                    else
-                    {
-                        throw new Exception($"Track with id {id} does not exist");
-                    }
-                }, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(100));
-            }
-            else
-            {
-                return true;
-            }
-        }
-
 
         private bool WaitUntil(
             Func<bool> condition,

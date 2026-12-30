@@ -36,6 +36,8 @@ namespace Cubase.Macro.Tests.Fakes
 
         public CubaseMidiResponseCollection ButtonStates => throw new NotImplementedException();
 
+        public Action? OnShutDown { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
+
         public void DeRegisterForGetCueLevelsEndCallbacks(Action onGetCueLevelsEnd)
         {
 
@@ -164,6 +166,11 @@ namespace Cubase.Macro.Tests.Fakes
 
         public void VerifyDriver()
         {
+        }
+
+        public void ShutDown()
+        {
+            throw new NotImplementedException();
         }
     }
 }

@@ -25,6 +25,8 @@ namespace Cubase.Macro.Tests
 
         protected IPluginService pluginService;
 
+        protected ICubasePluginService cubasePluginService;
+
         public BaseMidiTest(bool? fakeit = false)
         {
             var services = new ServiceCollection();
@@ -40,6 +42,7 @@ namespace Cubase.Macro.Tests
             this.pluginManagerService = serviceProvider.GetService<IPLuginManagerService>();
             this.pluginService = serviceProvider.GetService<IPluginService>();
             this.cLService = serviceProvider.GetService<IScriptService>();
+            this.cubasePluginService = serviceProvider.GetService<ICubasePluginService>();
             // 
 
         }

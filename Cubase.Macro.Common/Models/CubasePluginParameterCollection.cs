@@ -19,6 +19,12 @@ namespace Cubase.Macro.Common.Models
             var asText = JsonSerializer.Serialize(this, new JsonSerializerOptions() { WriteIndented = true });
             File.WriteAllText(fileName, asText);
         }
+
+        public static CubasePluginParameterCollection LoadFromJson(string fileName)
+        {
+            var asJson = File.ReadAllText(fileName);
+            return JsonSerializer.Deserialize<CubasePluginParameterCollection>(asJson);
+        }
     }
 
     public class CubasePluginParameter
