@@ -29,5 +29,11 @@
         public string PluginID { get; set; }
 
         public int SlotID { get; set; }
+
+        public string PluginVersion { get; set; }
+
+        public string PluginVendor { get; set; }
+
+        public string PluginCategory { get; set; }
     }
 }

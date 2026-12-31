@@ -22,12 +22,18 @@ namespace Cubase.Macro.Forms.CubasePlugins
             this.NewPluginSet.Enabled = this.cubasePluginService.IsCubaseActive();
             this.NewPluginSet.Click += NewPluginSet_Click;
             this.ViewPluginSets.Click += ViewPluginSets_Click;
+            this.LoadPluginViewer();
+        }
+
+        private void LoadPluginViewer()
+        {
+            var viewPluginsControl = new ViewPluginsControl(this.cubasePluginService, this, this.OnActionEvent);
+            this.LoadControl(viewPluginsControl);
         }
 
         private void ViewPluginSets_Click(object? sender, EventArgs e)
         {
-            var viewPluginsControl = new ViewPluginsControl(this.cubasePluginService, this, this.OnActionEvent);
-            this.LoadControl(viewPluginsControl);
+            this.LoadPluginViewer();
         }
 
         private void OnActionEvent(CubasePluginSetCommand command)

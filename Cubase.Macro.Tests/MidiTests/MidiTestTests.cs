@@ -28,10 +28,18 @@ namespace Cubase.Macro.Tests.MidiTests
 
         }
 
+
+
         [TestCleanup]
         public void TearDown()
         {
             this.midiService.Dispose();
+        }
+
+        [TestMethod]
+        public void Get_Plugin_Detail()
+        {
+            var pluginDetail = this.pluginManagerService.GetAvailablePluginDetail();
         }
 
         [TestMethod]

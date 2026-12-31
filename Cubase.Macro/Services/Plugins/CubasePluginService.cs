@@ -55,26 +55,35 @@ namespace Cubase.Macro.Services.Plugins
             }
             onProgress("Starting insert/update");
             var slots = this.pluginManager.GetCubasePluginSlots();
+            // this gets all available plugins and their plugin id's
+            var allPlugins = this.pluginManager.GetAvailablePluginDetail();
+
+
             foreach (var pluginEntry in plugins)
             {
+                var pluginID = allPlugins.GetPluginByName(pluginEntry.Name).PluginID;
+
+
                 onProgress($"updating {pluginEntry.Name}");
                 var pluginParameterFolderLocation = Path.Combine(CubaseMacroConstants.CubasePluginFolder, pluginEntry.ParentId.ToString());
                 var pluginParameterLocation = Path.Combine(pluginParameterFolderLocation, $"{pluginEntry.Id.ToString()}.json");
                 var parameters = CubasePluginParameterCollection.LoadFromJson(pluginParameterLocation);
                 var pluginExists = slots.GetPluginByName(pluginEntry.Name);
+
                 if (pluginExists == null)
                 {
                     onProgress($"plugin {pluginEntry.Name} is NEW");
                     var freeSlot = slots.FirstOrDefault(x => string.IsNullOrEmpty(x.PluginName));
                     this.pluginManager.InsertPluginIntoCurrentTrack(new CubaseInsertPlugin()
                     {
-                        PluginID = freeSlot.PluginID.ToString(),
+                        PluginID = pluginID,
                         PluginName = pluginEntry.Name,
                         SlotID = freeSlot.SlotID
                     });
+                    // refresh available slots - because this one is now taken!
                     slots = this.pluginManager.GetCubasePluginSlots();
                 }
-                var slotContent = slots.First(x => x.PluginName == pluginEntry.Name);
+
                 // update parameters 
                 onProgress($"updating {parameters.Count} parameters");
                 foreach (var parameter in parameters)
@@ -83,7 +92,7 @@ namespace Cubase.Macro.Services.Plugins
                     {
                         DisplayValue = parameter.DisplayValue,
                         Name = parameter.Name,
-                        PluginID = slotContent.PluginID,
+                        PluginID = slots.GetPluginByName(pluginEntry.Name).PluginID,
                         ProcessValue = parameter.ProcessValue,
                         Tag = parameter.Tag,
                         Units = parameter.Units,
